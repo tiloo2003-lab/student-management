@@ -138,9 +138,3 @@ tbody tr:hover { background: #f5f9ff; }
 @media (max-width: 900px) { .sidebar { box-shadow: 0 0 40px #243d6820; } .topbar { padding: 12px 14px; } .card { padding: 18px; } }
 @media (max-width: 600px) { .pub-logo { font-size: 15px; } .pub-logo i { width: 36px; height: 36px; } .page-head h1 { font-size: 25px; } .stat-item { gap: 10px; } .stat-ico { width: 42px; height: 42px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
-
-.hero-dots { align-items: center; bottom: 9px; }
-.hero-dots button.hero-play { width: 26px; height: 26px; background: #fff; color: var(--primary-dark); font-size: 12px; }
-.hero-dots button:not(.hero-play) { position: relative; }
-.hero-dots button:not(.hero-play)::after { content: ''; position: absolute; inset: -8px -4px; }
-.pub .hero-img { display: block; }

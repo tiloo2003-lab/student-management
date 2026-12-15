@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Contracts\Services\ContactServiceInterface;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\AccountSupportRequest;
 use App\Http\Requests\ContactRequest;
 use App\Models\ContactMessage;
 use Illuminate\Http\JsonResponse;
@@ -14,13 +13,6 @@ class ContactController extends Controller
 {
     public function __construct(private ContactServiceInterface $contacts)
     {
-    }
-
-    public function support(AccountSupportRequest $request): JsonResponse
-    {
-        $this->contacts->submit($request->validated() + ['subject' => 'Account access support']);
-
-        return response()->json(['message' => 'Your request was sent to the school. Watch your email for a reply.'], 201);
     }
 
     public function store(ContactRequest $request): JsonResponse

@@ -3,18 +3,11 @@
 namespace App\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, Notifiable;
-
-    public function canSignIn(): bool
-    {
-        return $this->status === 'active'
-            && (! app()->isProduction() || ! str_ends_with(strtolower($this->email), '@school.test'));
-    }
+    use HasApiTokens;
 
     protected $fillable = ['name', 'email', 'password', 'role', 'phone', 'status'];
 

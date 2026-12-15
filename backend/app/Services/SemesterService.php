@@ -5,8 +5,6 @@ namespace App\Services;
 use App\Contracts\Repositories\CourseRepositoryInterface;
 use App\Contracts\Repositories\SemesterRepositoryInterface;
 use App\Contracts\Services\SemesterServiceInterface;
-use App\Contracts\Support\TransactionInterface;
-use App\Support\SchoolCalendar;
 use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -14,7 +12,6 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 class SemesterService extends CrudService implements SemesterServiceInterface
 {
     public function __construct(
-        private TransactionInterface $transaction,
         private SemesterRepositoryInterface $semesters,
         private CourseRepositoryInterface $courses,
     ) {
@@ -23,31 +20,16 @@ class SemesterService extends CrudService implements SemesterServiceInterface
 
     public function create(array $data): Model
     {
-        return $this->transaction->run(function () use ($data): Model {
-            $this->assertNoOverlap($data);
+        $this->assertNoOverlap($data);
 
-            return $this->syncCurrent(parent::create($data));
-        });
+        return $this->syncCurrent(parent::create($data));
     }
 
     public function update(int|string $id, array $data): Model
     {
-        return $this->transaction->run(function () use ($id, $data): Model {
-            $semester = $this->semesters->lockForUpdate((int) $id);
-            $this->assertNoOverlap($data, (int) $id);
-            $end = $semester->end_date->toDateString();
-            if ($data['start_date'] !== $semester->start_date->toDateString() || $data['end_date'] !== $end) {
-                if ($this->semesters->recordsOutside((int) $id, $data['start_date'], $data['end_date'])) {
-                    throw new UnprocessableEntityHttpException('The new dates exclude existing registrations or attendance.');
-                }
-                if (SchoolCalendar::gradingClosed($end) && ! SchoolCalendar::gradingClosed($data['end_date'])
-                    && $this->courses->countInSemester((int) $id) > 0) {
-                    throw new UnprocessableEntityHttpException('Editing semester dates cannot reopen locked grading.');
-                }
-            }
+        $this->assertNoOverlap($data, (int) $id);
 
-            return $this->syncCurrent($this->semesters->update($semester, $data));
-        });
+        return $this->syncCurrent(parent::update($id, $data));
     }
 
     public function delete(int|string $id): void

@@ -14,9 +14,9 @@ class CourseRequest extends ApiFormRequest
             'teacher_id' => ['required', 'exists:teachers,id'],
             'semester_id' => ['required', 'exists:semesters,id'],
             'room' => ['nullable', 'string', 'max:30'],
-            'day_of_week' => ['nullable', 'required_with:start_period,end_period', 'integer', 'between:2,8'],
-            'start_period' => ['nullable', 'required_with:day_of_week,end_period', 'integer', 'between:1,15'],
-            'end_period' => ['nullable', 'required_with:day_of_week,start_period', 'integer', 'between:1,15', 'gte:start_period'],
+            'day_of_week' => ['nullable', 'integer', 'between:2,8'],
+            'start_period' => ['nullable', 'integer', 'between:1,15'],
+            'end_period' => ['nullable', 'integer', 'between:1,15', 'gte:start_period'],
             'max_students' => ['required', 'integer', 'between:1,500'],
         ];
     }

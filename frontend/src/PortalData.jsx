@@ -1,10 +1,10 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
-import { PortalContext } from './usePortalData';
+import { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import api, { errMsg } from './api';
-import { useAuth } from './useAuth';
+import { useAuth } from './auth';
 import { notify } from './notify';
 import useResource from './useResource';
 
+const Context = createContext(null);
 export function PortalDataProvider({ children }) {
   const { user } = useAuth();
   return user ? <Data key={user.id}>{children}</Data> : children;
@@ -44,5 +44,6 @@ function Data({ children }) {
     } catch (e) { notify(errMsg(e), 'bad'); return null; }
     finally { pending.current.delete(id); }
   }, []);
-  return <PortalContext.Provider value={{ categories, liked, toggle, counts }}>{children}</PortalContext.Provider>;
+  return <Context.Provider value={{ categories, liked, toggle, counts }}>{children}</Context.Provider>;
 }
+export const usePortalData = () => useContext(Context);

@@ -1,7 +1,6 @@
 <?php
 
 return [
-    'timezone' => env('SCHOOL_TIMEZONE', 'Asia/Ho_Chi_Minh'),
     'max_credits_per_semester' => 24,
     'max_courses_per_teacher' => 6,
     'max_class_size' => 60,

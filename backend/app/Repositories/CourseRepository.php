@@ -10,7 +10,7 @@ class CourseRepository extends BaseRepository implements CourseRepositoryInterfa
 {
     protected string $model = Course::class;
 
-    protected array $with = ['subject:id,code,name,credits', 'teacher.user:id,name,status', 'semester:id,name,is_current,start_date,end_date'];
+    protected array $with = ['subject:id,code,name,credits', 'teacher', 'semester:id,name,is_current'];
 
     protected array $withCount = ['enrollments'];
 
@@ -25,7 +25,7 @@ class CourseRepository extends BaseRepository implements CourseRepositoryInterfa
 
     public function forPortal(?int $teacherId = null, ?int $semesterId = null): Collection
     {
-        return Course::with(['subject:id,code,name,credits', 'semester:id,name,is_current,start_date,end_date'])
+        return Course::with(['subject:id,code,name,credits', 'semester:id,name,is_current'])
             ->withCount('enrollments')
             ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))
             ->when($semesterId, fn ($q) => $q->where('semester_id', $semesterId))
@@ -36,34 +36,7 @@ class CourseRepository extends BaseRepository implements CourseRepositoryInterfa
 
     public function loadDetails(Course $course): Course
     {
-        return $course->load(['subject:id,code,name,credits', 'semester:id,name,is_current,start_date,end_date', 'teacher']);
-    }
-
-    public function lockForEnrollment(int $id): Course
-    {
-        return Course::query()->lockForUpdate()->findOrFail($id)
-            ->load([
-                'semester' => fn ($query) => $query->sharedLock(),
-                'subject:id,name,credits',
-                'teacher.user:id,name,status',
-            ]);
-    }
-
-    public function lockStudentSections(int $studentId): void
-    {
-        Course::query()->whereHas('enrollments', fn ($query) => $query->where('student_id', $studentId))
-            ->orderBy('id')->lockForUpdate()->get(['id']);
-    }
-
-    public function otherSectionsSharingStudents(Course $course): Collection
-    {
-        $students = $course->enrollments()->select('student_id');
-
-        return Course::query()
-            ->where('semester_id', $course->semester_id)
-            ->where('id', '!=', $course->id)
-            ->whereHas('enrollments', fn ($query) => $query->whereIn('student_id', $students))
-            ->get(['id', 'code', 'day_of_week', 'start_period', 'end_period']);
+        return $course->load(['subject:id,code,name,credits', 'semester:id,name,is_current', 'teacher']);
     }
 
     public function forTeacherInSemester(int $teacherId, int $semesterId, ?int $exceptId = null): Collection
@@ -73,12 +46,6 @@ class CourseRepository extends BaseRepository implements CourseRepositoryInterfa
             ->where('semester_id', $semesterId)
             ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
             ->get();
-    }
-
-    public function hasTeachingSince(int $teacherId, string $date): bool
-    {
-        return Course::query()->where('teacher_id', $teacherId)
-            ->whereHas('semester', fn ($query) => $query->where('end_date', '>=', $date))->exists();
     }
 
     public function forRoomInSemester(string $room, int $semesterId, ?int $exceptId = null): Collection

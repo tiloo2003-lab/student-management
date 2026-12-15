@@ -6,9 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Grade extends Model
 {
-    protected $fillable = ['enrollment_id', 'midterm', 'final', 'total', 'letter', 'version'];
+    protected $fillable = ['enrollment_id', 'midterm', 'final', 'total', 'letter'];
 
-    protected $casts = ['version' => 'integer', 'midterm' => 'float', 'final' => 'float', 'total' => 'float'];
+    protected $casts = ['midterm' => 'float', 'final' => 'float', 'total' => 'float'];
 
     public function enrollment()
     {

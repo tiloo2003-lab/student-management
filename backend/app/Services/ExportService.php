@@ -47,7 +47,7 @@ class ExportService implements ExportServiceInterface
             'content' => $this->pdf->render('pdf.gradesheet', [
                 'course' => $data['course'],
                 'students' => $data['students'],
-                'generatedAt' => now(config('school.timezone'))->format('d/m/Y'),
+                'generatedAt' => now()->format('d/m/Y'),
             ]),
         ];
     }
@@ -69,7 +69,7 @@ class ExportService implements ExportServiceInterface
             'content' => $this->pdf->render('pdf.report', [
                 'report' => $report,
                 'className' => $className,
-                'generatedAt' => now(config('school.timezone'))->format('d/m/Y'),
+                'generatedAt' => now()->format('d/m/Y'),
             ], 'landscape'),
         ];
     }
@@ -85,7 +85,7 @@ class ExportService implements ExportServiceInterface
                 'student' => $student,
                 'transcript' => $transcript,
                 'filterText' => $this->describeFilters($transcript['options'], $filters),
-                'generatedAt' => now(config('school.timezone'))->format('d/m/Y'),
+                'generatedAt' => now()->format('d/m/Y'),
             ]),
         ];
     }

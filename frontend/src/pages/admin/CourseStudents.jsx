@@ -1,25 +1,30 @@
 import LoadError from '../../components/LoadError';
-import { useState } from 'react';
-import useResource from '../../useResource';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api, { errMsg } from '../../api';
-import { Badge, Loading } from '../../components/ui';
-import { notify as toast, confirmDelete, confirmDialog } from '../../notify';
+import { Badge, Loading, useToast } from '../../components/ui';
+import { confirmDelete, confirmDialog } from '../../notify';
 import { letterColor, scheduleLabel } from '../../utils';
 
 export default function CourseStudents() {
   const { id } = useParams();
-  const details = useResource(`/courses/${id}`);
-  const roster = useResource(`/courses/${id}/students`);
-  const closedReason = details.data?.registration_closed ? 'Registration has closed for this semester.'
-    : details.data && details.data.teacher?.user?.status !== 'active' ? 'Assign an active teacher before adding students.' : '';
-  const options = useResource(details.data && !closedReason ? '/students?all=1' : null);
-  const students = options.data?.data ?? [];
-  const { data: course } = details;
-  const { data: rows } = roster;
+  const toast = useToast();
+  const [course, setCourse] = useState(null);
+  const [rows, setRows] = useState(null);
+  const [students, setStudents] = useState([]);
   const [pick, setPick] = useState('');
-  const failed = [details, roster, options].find((request) => request.error);
-  const load = () => { details.retry(); roster.retry(); };
+  const [loadError, setLoadError] = useState('');
+
+  const load = useCallback(() => {
+    setLoadError('');
+    api.get(`/courses/${id}`).then((r) => setCourse(r.data)).catch((e) => setLoadError(errMsg(e)));
+    api.get(`/courses/${id}/students`).then((r) => setRows(r.data)).catch((e) => setLoadError(errMsg(e)));
+  }, [id]);
+
+  useEffect(() => {
+    load();
+    api.get('/students', { params: { all: 1 } }).then((r) => setStudents(r.data.data)).catch((e) => setLoadError(errMsg(e)));
+  }, [load]);
 
   const add = async () => {
     if (!pick) return;
@@ -43,7 +48,7 @@ export default function CourseStudents() {
     } catch (e) { toast(errMsg(e), 'bad'); }
   };
 
-  if (failed) return <LoadError message={failed.error} onRetry={failed.retry} />;
+  if (loadError) return <LoadError message={loadError} onRetry={() => window.location.reload()} />;
   const enrolled = new Set((rows || []).map((r) => r.student_id));
 
   return (
@@ -58,18 +63,16 @@ export default function CourseStudents() {
 
       <div className="card">
         <div className="toolbar">
-          {closedReason ? <span className="sub">{closedReason}</span> : <>
-            <select aria-label="Student to add" disabled={!rows || options.loading} value={pick} onChange={(e) => setPick(e.target.value)}>
-              <option value="">— Select a student to add —</option>
-              {students.filter((s) => !enrolled.has(s.id)).map((s) => (
-                <option key={s.id} value={s.id}>{s.student_code} - {s.name}</option>
-              ))}
-            </select>
-            <button className="btn primary" onClick={add} disabled={!pick || !rows || !course}>＋ Add to section</button>
-          </>}
+          <select style={{ minWidth: 320 }} value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">— Select a student to add —</option>
+            {students.filter((s) => !enrolled.has(s.id)).map((s) => (
+              <option key={s.id} value={s.id}>{s.student_code} - {s.name}</option>
+            ))}
+          </select>
+          <button className="btn primary" onClick={add} disabled={!pick}>＋ Add to section</button>
           <span className="sub">{rows ? `${rows.length}/${course?.max_students || '?'} students` : ''}</span>
         </div>
-        <div className="table-wrap responsive-table">
+        <div className="table-wrap">
           <table>
             <thead><tr><th>Student ID</th><th>Full name</th><th>Class</th><th>Midterm</th><th>Final</th><th>Total</th><th /></tr></thead>
             <tbody>
@@ -77,15 +80,13 @@ export default function CourseStudents() {
                 : rows.length === 0 ? <tr><td colSpan={7} className="empty">No students yet</td></tr>
                 : rows.map((e) => (
                   <tr key={e.id}>
-                    <td data-label="Student ID">{e.student.student_code}</td>
-                    <td data-label="Full name">{e.student.user.name}</td>
-                    <td data-label="Class">{e.class_code_at_enrollment ?? e.student.school_class?.code}</td>
-                    <td data-label="Midterm">{e.grade?.midterm ?? '—'}</td>
-                    <td data-label="Final">{e.grade?.final ?? '—'}</td>
-                    <td data-label="Total">{e.under_review ? <Link to={'/admin/courses/' + id + '/review'}>Under review</Link> : e.grade?.total != null ? <>{e.grade.total} <Badge color={letterColor(e.grade.letter)}>{e.grade.letter}</Badge></> : '—'}</td>
-                    <td className="actions">{e.attendance_recorded || e.grade?.midterm != null || e.grade?.final != null
-                      ? <span className="sub">{e.attendance_recorded ? 'Attendance recorded' : 'Grades recorded'}</span>
-                      : <button className="btn sm danger" onClick={() => remove(e)}>Delete</button>}</td>
+                    <td>{e.student.student_code}</td>
+                    <td>{e.student.user.name}</td>
+                    <td>{e.student.school_class?.code}</td>
+                    <td>{e.grade?.midterm ?? '—'}</td>
+                    <td>{e.grade?.final ?? '—'}</td>
+                    <td>{e.grade?.total != null ? <>{e.grade.total} <Badge color={letterColor(e.grade.letter)}>{e.grade.letter}</Badge></> : '—'}</td>
+                    <td className="actions"><button className="btn sm danger" onClick={() => remove(e)}>Delete</button></td>
                   </tr>
                 ))}
             </tbody>

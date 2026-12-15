@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { ChangesContext } from './useUnsavedChanges';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { confirmDialog } from './notify';
-import { useAuth } from './useAuth';
+import { useAuth } from './auth';
 
+const Context = createContext(null);
 export function UnsavedChangesProvider({ children }) {
   const { user } = useAuth();
   const [entries, setEntries] = useState({});
@@ -28,5 +28,15 @@ export function UnsavedChangesProvider({ children }) {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
-  return <ChangesContext.Provider value={{ setEntries, confirmLeave }}>{children}</ChangesContext.Provider>;
+  return <Context.Provider value={{ setEntries, confirmLeave }}>{children}</Context.Provider>;
 }
+export function useUnsavedChanges(dirty) {
+  const { setEntries } = useContext(Context);
+  const key = useRef(crypto.randomUUID());
+  useEffect(() => {
+    const id = key.current;
+    setEntries((items) => ({ ...items, [id]: dirty }));
+    return () => setEntries((items) => { const next = { ...items }; delete next[id]; return next; });
+  }, [dirty, setEntries]);
+}
+export const useConfirmLeave = () => useContext(Context).confirmLeave;

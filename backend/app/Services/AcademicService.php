@@ -15,8 +15,7 @@ class AcademicService implements AcademicServiceInterface
 
     public function transcript(int $studentId, array $filters = []): array
     {
-        $all = $this->enrollments->forStudent($studentId)
-            ->sortByDesc(fn ($e) => $e->course->semester->start_date);
+        $all = $this->enrollments->forStudent($studentId);
         $items = $this->applyFilters($all, $filters);
 
         $semesters = $items
@@ -27,7 +26,7 @@ class AcademicService implements AcademicServiceInterface
 
                 return [
                     'semester' => $semester->only(['id', 'name', 'academic_year', 'is_current']),
-                    'registered_credits' => (int) $group->sum(fn ($e) => $e->credits()),
+                    'registered_credits' => (int) $group->sum(fn ($e) => $e->course->subject->credits),
                     'graded_credits' => $summary['credits'],
                     'credits_earned' => $summary['credits_earned'],
                     'credits_failed' => $summary['credits_failed'],
@@ -38,17 +37,16 @@ class AcademicService implements AcademicServiceInterface
                         'id' => $e->id,
                         'code' => $e->course->code,
                         'name' => $e->course->subject->name,
-                        'credits' => $e->credits(),
-                        'class_code' => $e->class_code_at_enrollment,
+                        'credits' => $e->course->subject->credits,
                         'midterm' => $e->grade?->midterm,
                         'final' => $e->grade?->final,
                         'total' => $e->grade?->total,
                         'letter' => $e->grade?->letter,
-                        'under_review' => (bool) $e->under_review,
                         'passed' => $e->grade?->total !== null ? GradeCalculator::passed($e->grade->total) : null,
                     ])->values(),
                 ];
             })
+            ->sortByDesc(fn ($s) => $s['semester']['id'])
             ->values();
 
         $summary = GradeCalculator::summarize($items);
@@ -63,9 +61,7 @@ class AcademicService implements AcademicServiceInterface
                 'credits_failed' => $summary['credits_failed'],
                 'classification' => GradeCalculator::classification($summary['gpa']),
             ],
-            'standing' => $this->standing(empty($filters['subject_id'])
-                ? $semesters->first(fn ($s) => $s['graded_credits'] > 0)
-                : null),
+            'standing' => $this->standing($semesters->first(fn ($s) => $s['graded_credits'] > 0)),
             'options' => $this->options($all),
         ];
     }
@@ -90,7 +86,7 @@ class AcademicService implements AcademicServiceInterface
         return [
             'academic_years' => $all->map(fn ($e) => $e->course->semester->academic_year)->unique()->sortDesc()->values(),
             'semesters' => $all->map(fn ($e) => $e->course->semester->only(['id', 'name', 'academic_year']))
-                ->unique('id')->values(),
+                ->unique('id')->sortByDesc('id')->values(),
             'subjects' => $all->map(fn ($e) => ['id' => $e->course->subject->id, 'name' => $e->course->subject->name])
                 ->unique('id')->sortBy('name')->values(),
         ];

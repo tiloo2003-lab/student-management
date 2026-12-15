@@ -1,11 +1,3 @@
-export const searchText = (value) => String(value ?? '').normalize('NFD')
-  .replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd').trim();
-
-export const matchesSearch = (query, ...fields) => {
-  const text = searchText(fields.join(' '));
-  return searchText(query).split(/\s+/).every((word) => text.includes(word));
-};
-
 export const get = (obj, path) =>
   path.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
 

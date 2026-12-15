@@ -6,9 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Attendance extends Model
 {
-    protected $fillable = ['course_id', 'student_id', 'date', 'status', 'note', 'version'];
+    protected $fillable = ['course_id', 'student_id', 'date', 'status', 'note'];
 
-    protected $casts = ['version' => 'integer', 'date' => 'date:Y-m-d'];
+    protected $casts = ['date' => 'date:Y-m-d'];
 
     public function course()
     {

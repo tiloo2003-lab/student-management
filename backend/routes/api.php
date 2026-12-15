@@ -1,8 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\AnnouncementController;
-use App\Http\Middleware\RecordActivity;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ClassController;
@@ -25,11 +23,8 @@ use App\Http\Controllers\Api\TeacherPortalController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
-Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,10,forgot:');
-Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:10,10,reset:');
-Route::post('/account-support', [ContactController::class, 'support'])->middleware('throttle:3,10,support:');
 
-Route::middleware(['auth:sanctum', RecordActivity::class])->group(function () {
+Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/me/likes', [PostController::class, 'likedIds']);
     Route::get('/home', HomeController::class);
     Route::get('/categories', [CategoryController::class, 'publicIndex']);
@@ -52,8 +47,6 @@ Route::middleware(['auth:sanctum', RecordActivity::class])->group(function () {
     Route::get('/announcements', [AnnouncementController::class, 'index']);
 
     Route::middleware('role:admin')->group(function () {
-        Route::get('/activity', ActivityController::class);
-        Route::get('/grade-review', [ActivityController::class, 'pending']);
         Route::apiResource('departments', DepartmentController::class);
         Route::apiResource('teachers', TeacherController::class);
         Route::apiResource('classes', ClassController::class);
@@ -89,7 +82,6 @@ Route::middleware(['auth:sanctum', RecordActivity::class])->group(function () {
         Route::get('/courses', [TeacherPortalController::class, 'courses']);
         Route::get('/classes', [TeacherPortalController::class, 'classes']);
         Route::get('/courses/{course}', [TeacherPortalController::class, 'show']);
-        Route::get('/courses/{course}/history', [TeacherPortalController::class, 'history']);
         Route::put('/courses/{course}/grades', [TeacherPortalController::class, 'saveGrades']);
         Route::get('/courses/{course}/export', [ExportController::class, 'courseGradeSheet']);
         Route::get('/courses/{course}/attendance', [TeacherPortalController::class, 'attendance']);

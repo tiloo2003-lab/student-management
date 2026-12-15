@@ -16,7 +16,7 @@ class TeacherRequest extends ApiFormRequest
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($userId)],
             'phone' => ['nullable', 'string', 'max:20'],
-            'password' => $this->accountPasswordRules($id === null),
+            'password' => ['nullable', 'string', 'min:6'],
             'status' => ['nullable', 'in:active,inactive'],
             'department_id' => ['required', 'exists:departments,id'],
             'teacher_code' => ['required', 'string', 'max:20', Rule::unique('teachers', 'teacher_code')->ignore($id)],

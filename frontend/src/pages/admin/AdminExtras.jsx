@@ -1,12 +1,10 @@
 import LoadError from '../../components/LoadError';
-import { useState } from 'react';
-import useResource from '../../useResource';
-import SearchField from '../../components/SearchField';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { errMsg } from '../../api';
 import CrudPage from '../../components/CrudPage';
-import { Badge, Loading, Modal, Pager } from '../../components/ui';
-import { notify as toast, confirmDelete } from '../../notify';
+import { Badge, Loading, Modal, Pager, useToast } from '../../components/ui';
+import { confirmDelete } from '../../notify';
 import { fmtDate } from '../../utils';
 
 export const CategoriesPage = () => (
@@ -22,25 +20,39 @@ export const CategoriesPage = () => (
 );
 
 function useList(endpoint) {
+  const toast = useToast();
+  const [data, setData] = useState(null);
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState('');
-  const params = new URLSearchParams({ page, search: query, per_page: 10 });
-  const { data, error, retry: reload } = useResource(endpoint + '?' + params);
-  return { data, error, page, setPage, setQuery, reload };
+  const [tick, setTick] = useState(0);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setError('');
+    setData(null);
+    api.get(endpoint, { params: { page, search: query, per_page: 10 }, signal: ctrl.signal })
+      .then((r) => setData(r.data))
+      .catch((e) => { if (e.code !== 'ERR_CANCELED') setError(errMsg(e)); });
+    return () => ctrl.abort();
+  }, [endpoint, page, query, tick, toast]);
+
+  const reload = useCallback(() => setTick((t) => t + 1), []);
+  return { data, error, page, setPage, setQuery, reload, toast };
 }
 
 function SearchBar({ onSearch }) {
   const [s, setS] = useState('');
   return (
-    <form className="list-tools" onSubmit={(e) => { e.preventDefault(); onSearch(s); }}>
-      <SearchField label="Search" value={s} onChange={setS} />
+    <form className="toolbar" onSubmit={(e) => { e.preventDefault(); onSearch(s); }}>
+      <input type="search" placeholder="Search..." value={s} onChange={(e) => setS(e.target.value)} />
       <button className="btn" type="submit">Search</button>
     </form>
   );
 }
 
 export function CommentsPage() {
-  const { data, error, setPage, setQuery, reload } = useList('/manage/comments');
+  const { data, error, setPage, setQuery, reload, toast } = useList('/manage/comments');
 
   const remove = async (c) => {
     if (!(await confirmDelete('This comment will be removed from the post.'))) return;
@@ -57,18 +69,18 @@ export function CommentsPage() {
       {error && <LoadError message={error} onRetry={reload} />}
       <div className="card">
         <SearchBar onSearch={(s) => { setPage(1); setQuery(s); }} />
-        <div className="table-wrap responsive-table">
+        <div className="table-wrap">
           <table>
             <thead><tr><th>Author</th><th>Content</th><th>Post</th><th>Date</th><th /></tr></thead>
             <tbody>
-              {error ? <tr><td colSpan={5}>Could not load data. Use Try again above.</td></tr> : !data ? <tr><td colSpan={5}><Loading /></td></tr>
+              {error ? <tr><td colSpan={6}>Could not load data. Use Try again above.</td></tr> : !data ? <tr><td colSpan={5}><Loading /></td></tr>
                 : data.data.length === 0 ? <tr><td colSpan={5} className="empty">No comments yet</td></tr>
                 : data.data.map((c) => (
                   <tr key={c.id}>
-                    <td data-label="Author">{c.name}</td>
-                    <td data-label="Content">{c.content}</td>
-                    <td data-label="Post"><Link to={`/posts/${c.post_id}`}>{c.post?.title}</Link></td>
-                    <td data-label="Date">{fmtDate(c.created_at)}</td>
+                    <td>{c.name}</td>
+                    <td style={{ maxWidth: 380, whiteSpace: 'normal' }}>{c.content}</td>
+                    <td style={{ maxWidth: 260, whiteSpace: 'normal' }}><Link to={`/posts/${c.post_id}`}>{c.post?.title}</Link></td>
+                    <td>{fmtDate(c.created_at)}</td>
                     <td className="actions"><button className="btn sm danger" onClick={() => remove(c)}>Delete</button></td>
                   </tr>
                 ))}
@@ -82,7 +94,7 @@ export function CommentsPage() {
 }
 
 export function MessagesPage() {
-  const { data, error, setPage, setQuery, reload } = useList('/manage/messages');
+  const { data, error, setPage, setQuery, reload, toast } = useList('/manage/messages');
   const [view, setView] = useState(null);
 
   const markRead = async (m) => {
@@ -110,7 +122,7 @@ export function MessagesPage() {
       {error && <LoadError message={error} onRetry={reload} />}
       <div className="card">
         <SearchBar onSearch={(s) => { setPage(1); setQuery(s); }} />
-        <div className="table-wrap responsive-table">
+        <div className="table-wrap">
           <table>
             <thead><tr><th>Sender</th><th>Email</th><th>Subject</th><th>Date</th><th>Status</th><th /></tr></thead>
             <tbody>
@@ -118,11 +130,11 @@ export function MessagesPage() {
                 : data.data.length === 0 ? <tr><td colSpan={6} className="empty">No messages yet</td></tr>
                 : data.data.map((m) => (
                   <tr key={m.id}>
-                    <td data-label="Sender">{m.name}</td>
-                    <td data-label="Email">{m.email}</td>
-                    <td data-label="Subject">{m.subject}</td>
-                    <td data-label="Date">{fmtDate(m.created_at)}</td>
-                    <td data-label="Status"><Badge color={m.is_read ? 'gray' : 'amber'}>{m.is_read ? 'Read' : 'New'}</Badge></td>
+                    <td>{m.name}</td>
+                    <td>{m.email}</td>
+                    <td>{m.subject}</td>
+                    <td>{fmtDate(m.created_at)}</td>
+                    <td><Badge color={m.is_read ? 'gray' : 'amber'}>{m.is_read ? 'Read' : 'New'}</Badge></td>
                     <td className="actions">
                       <button className="btn sm" onClick={() => setView(m)}>View</button>
                       <button className="btn sm danger" onClick={() => remove(m)}>Delete</button>

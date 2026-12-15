@@ -3,37 +3,12 @@
 namespace App\Repositories;
 
 use App\Contracts\Repositories\EnrollmentRepositoryInterface;
-use App\Contracts\Repositories\GradeRepositoryInterface;
 use App\Models\Enrollment;
 use Illuminate\Database\Eloquent\Collection;
 
 class EnrollmentRepository extends BaseRepository implements EnrollmentRepositoryInterface
 {
     protected string $model = Enrollment::class;
-
-    public function __construct(private GradeRepositoryInterface $grades)
-    {
-    }
-
-    /** Publish only confirmed results. The course editor keeps the original scores for review. */
-    private function confirmedResults(Collection $rows): Collection
-    {
-        $ids = $rows->filter(fn ($row) => $row->grade?->final !== null)->pluck('course_id')->unique();
-        if ($ids->isEmpty()) {
-            return $rows;
-        }
-        $pending = $this->grades->pendingReview($ids->all());
-        foreach ($rows as $row) {
-            if ($pending->has($row->id)) {
-                $grade = clone $row->grade;
-                $grade->fill(['final' => null, 'total' => null, 'letter' => null]);
-                $row->setRelation('grade', $grade);
-                $row->setAttribute('under_review', true);
-            }
-        }
-
-        return $rows;
-    }
 
     public function withCourse(Enrollment $enrollment): Enrollment
     {
@@ -54,12 +29,12 @@ class EnrollmentRepository extends BaseRepository implements EnrollmentRepositor
 
     public function forStudent(int $studentId): Collection
     {
-        return $this->confirmedResults(Enrollment::with([
+        return Enrollment::with([
             'course.subject:id,code,name,credits',
-            'course.semester:id,name,academic_year,is_current,start_date',
+            'course.semester:id,name,academic_year,is_current',
             'course.teacher',
             'grade',
-        ])->where('student_id', $studentId)->get());
+        ])->where('student_id', $studentId)->get();
     }
 
     public function exists(int $courseId, int $studentId): bool
@@ -84,13 +59,13 @@ class EnrollmentRepository extends BaseRepository implements EnrollmentRepositor
 
     public function forSemester(int $semesterId): Collection
     {
-        return $this->confirmedResults(Enrollment::with([
+        return Enrollment::with([
             'student.user:id,name',
             'student.schoolClass:id,code',
             'course.subject:id,code,name,credits',
             'course.teacher',
             'grade',
-        ])->whereHas('course', fn ($q) => $q->where('semester_id', $semesterId))->get());
+        ])->whereHas('course', fn ($q) => $q->where('semester_id', $semesterId))->get();
     }
 
     public function countGradedForCourse(int $courseId): int

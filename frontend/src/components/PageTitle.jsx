@@ -1,11 +1,9 @@
-import { usePageTitle } from './usePageTitle';
+import { useEffect } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
 
 const titles = {
   '/': 'Home',
   '/login': 'Sign in',
-  '/forgot-password': 'Forgot password',
-  '/reset-password': 'Reset password',
   '/admin/login': 'Sign in',
   '/about': 'About',
   '/contact': 'Contact',
@@ -14,7 +12,6 @@ const titles = {
   '/profile': 'Account',
   '/admin': 'Dashboard',
   '/admin/posts': 'Manage posts',
-  '/admin/activity': 'Activity log',
   '/admin/reports': 'Academic reports',
   '/admin/categories': 'Manage categories',
   '/admin/comments': 'Manage comments',
@@ -26,7 +23,6 @@ const titles = {
   '/admin/subjects': 'Subjects',
   '/admin/semesters': 'Semesters',
   '/admin/courses': 'Course sections',
-  '/admin/courses/:id/review': 'Grade review',
   '/admin/courses/:id/students': 'Course students',
   '/teacher/courses': 'My course sections',
   '/teacher/courses/:id': 'Teaching — Course details',
@@ -36,6 +32,12 @@ const titles = {
   '/student/grades': 'Grades',
   '/student/attendance': 'Attendance',
 };
+
+export function usePageTitle(title) {
+  useEffect(() => {
+    if (title) document.title = `${title} | Student Management`;
+  }, [title]);
+}
 
 export default function PageTitle() {
   const { pathname } = useLocation();

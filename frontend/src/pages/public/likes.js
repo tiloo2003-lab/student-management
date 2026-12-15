@@ -1,4 +1,4 @@
-import { usePortalData } from '../../usePortalData';
+import { usePortalData } from '../../PortalData';
 
 export const useLikes = () => usePortalData();
 

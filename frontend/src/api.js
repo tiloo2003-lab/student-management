@@ -2,15 +2,13 @@ import axios from 'axios';
 import { checkSession, clearSession } from './session';
 
 const api = axios.create({
-  baseURL: import.meta.env.PROD
-    ? (import.meta.env.VITE_PRODUCTION_API_URL || '/api')
-    : (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api'),
+  baseURL: import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api',
   headers: { Accept: 'application/json' },
   timeout: 15000,
 });
 
 api.interceptors.request.use((cfg) => {
-  const token = ['/login', '/forgot-password', '/reset-password', '/account-support'].includes(cfg.url) ? null : checkSession();
+  const token = cfg.url === '/login' ? null : checkSession();
   if (token) cfg.headers.Authorization = `Bearer ${token}`;
   return cfg;
 });

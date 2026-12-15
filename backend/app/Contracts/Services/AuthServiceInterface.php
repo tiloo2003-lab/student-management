@@ -8,10 +8,6 @@ interface AuthServiceInterface
 {
     public function login(string $email, string $password, string $ip = ''): array;
 
-    public function requestReset(string $email): void;
-
-    public function resetPassword(array $credentials, string $ip): void;
-
     public function profile(User $user): array;
 
     public function logout(User $user): void;

@@ -11,15 +11,7 @@ interface CourseRepositoryInterface extends BaseRepositoryInterface
 
     public function loadDetails(Course $course): Course;
 
-    public function lockForEnrollment(int $id): Course;
-
-    public function lockStudentSections(int $studentId): void;
-
-    public function otherSectionsSharingStudents(Course $course): Collection;
-
     public function forTeacherInSemester(int $teacherId, int $semesterId, ?int $exceptId = null): Collection;
-
-    public function hasTeachingSince(int $teacherId, string $date): bool;
 
     public function forRoomInSemester(string $room, int $semesterId, ?int $exceptId = null): Collection;
 

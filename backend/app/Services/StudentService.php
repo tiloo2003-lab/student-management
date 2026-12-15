@@ -2,8 +2,6 @@
 
 namespace App\Services;
 
-use App\Contracts\Repositories\AttendanceRepositoryInterface;
-use App\Contracts\Repositories\CourseRepositoryInterface;
 use App\Contracts\Repositories\EnrollmentRepositoryInterface;
 use App\Contracts\Repositories\StudentRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
@@ -19,8 +17,6 @@ class StudentService extends CrudService implements StudentServiceInterface
     private const PROFILE_FIELDS = ['class_id', 'student_code', 'date_of_birth', 'gender', 'address'];
 
     public function __construct(
-        private AttendanceRepositoryInterface $attendances,
-        private CourseRepositoryInterface $courses,
         private StudentRepositoryInterface $students,
         private UserRepositoryInterface $users,
         private EnrollmentRepositoryInterface $enrollments,
@@ -38,7 +34,7 @@ class StudentService extends CrudService implements StudentServiceInterface
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'phone' => $data['phone'] ?? null,
-                'password' => $data['password'],
+                'password' => $data['password'] ?? 'password',
                 'role' => 'student',
                 'status' => $data['status'] ?? 'active',
             ]);
@@ -65,9 +61,6 @@ class StudentService extends CrudService implements StudentServiceInterface
             }
 
             $this->users->update($student->user, $account);
-            if (isset($account['password']) || ($account['status'] ?? null) === 'inactive') {
-                $this->users->revokeTokens($student->user);
-            }
             $this->students->update($student, Arr::only($data, self::PROFILE_FIELDS));
         });
 
@@ -76,22 +69,13 @@ class StudentService extends CrudService implements StudentServiceInterface
 
     public function delete(int|string $id): void
     {
-        $this->transaction->run(function () use ($id): void {
-            // Serialize cascading deletes with enrollment, grading and attendance writes.
-            $this->students->lockForEnrollment((int) $id);
-            $this->courses->lockStudentSections((int) $id);
-            $student = $this->students->findOrFail($id);
+        $student = $this->students->findOrFail($id);
 
-            if ($this->enrollments->countGradedForStudent($student->id) > 0) {
-                throw new ConflictHttpException('This student already has grades and cannot be deleted. Lock the account instead.');
-            }
+        if ($this->enrollments->countGradedForStudent($student->id) > 0) {
+            throw new ConflictHttpException('This student already has grades and cannot be deleted. Lock the account instead.');
+        }
 
-            if ($this->attendances->recordedCourseIds($student->id)) {
-                throw new ConflictHttpException('This student has attendance records. Lock the account instead.');
-            }
-
-            $this->users->delete($student->user);
-        });
+        $this->users->delete($student->user);
     }
 
     private function assertClassHasRoom(int $classId): void

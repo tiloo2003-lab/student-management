@@ -101,7 +101,7 @@ class DashboardService implements DashboardServiceInterface
         return [
             'counts' => [
                 'courses' => $enrollments->count(),
-                'credits' => $cumulative['credits_earned'],
+                'credits' => $cumulative['graded_credits'],
                 'gpa' => $cumulative['gpa'],
                 'attendance_rate' => $attendances->count() ? round($attended * 100 / $attendances->count()) : null,
             ],

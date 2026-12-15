@@ -8,7 +8,6 @@ use App\Http\Requests\AttendanceDateRequest;
 use App\Http\Requests\SaveAttendanceRequest;
 use App\Http\Requests\SaveGradesRequest;
 use App\Models\Course;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 
 class TeacherPortalController extends Controller
@@ -34,16 +33,10 @@ class TeacherPortalController extends Controller
         return $this->portal->course($request->user(), $course);
     }
 
-    public function history(Request $request, Course $course): LengthAwarePaginator
-    {
-        return $this->portal->history($request->user(), $course);
-    }
-
     public function saveGrades(SaveGradesRequest $request, Course $course)
     {
         $rows = array_map(fn ($row) => [
             'enrollment_id' => (int) $row['enrollment_id'],
-            'version' => (int) $row['version'],
             'midterm' => isset($row['midterm']) ? (float) $row['midterm'] : null,
             'final' => isset($row['final']) ? (float) $row['final'] : null,
         ], $request->validated('grades'));

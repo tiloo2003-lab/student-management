@@ -1,7 +1,7 @@
 import { categoryLabel } from '../../categoryLabel';
 import useResource from '../../useResource';
 import LoadError from '../../components/LoadError';
-import { usePortalData } from '../../usePortalData';
+import { usePortalData } from '../../PortalData';
 import Icon from '../../components/Icon';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -14,25 +14,21 @@ function Hero({ slides }) {
   const { counts } = useLikes();
   const nav = useNavigate();
   const [i, setI] = useState(0);
-  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
-    if (slides.length < 2 || paused || hovered) return undefined;
+    if (slides.length < 2) return undefined;
     const t = setTimeout(() => setI((x) => (x + 1) % slides.length), 4000);
     return () => clearTimeout(t);
-  }, [i, slides.length, paused, hovered]);
+  }, [i, slides.length]);
 
   if (slides.length === 0) return <div className="hero hero-empty" />;
   const go = (n) => setI((n + slides.length) % slides.length);
 
   return (
-    <section className="hero" aria-label="Featured posts"
-      onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-      onFocus={(e) => { if (e.target.closest('.hero-slide')) setPaused(true); }}>
+    <section className="hero">
       <div className="hero-track" style={{ transform: `translateX(-${i * 100}%)` }}>
-        {slides.map((p, index) => (
-          <div className="hero-slide" key={p.id} inert={index !== i}>
+        {slides.map((p) => (
+          <div className="hero-slide" key={p.id}>
             <div className="hero-in">
               <div className="hero-text">
                 <span className="hero-tag">{categoryLabel(p.category) || 'Featured'} · {counts[p.id] ?? p.likes_count} likes</span>
@@ -40,26 +36,39 @@ function Hero({ slides }) {
                 <p>{p.description}</p>
                 <button className="hero-btn" onClick={() => nav(`/posts/${p.id}`)}>Read more →</button>
               </div>
-              <Link className="hero-img" to={`/posts/${p.id}`} aria-label={p.title}>
+              <div className="hero-img" onClick={() => nav(`/posts/${p.id}`)}>
                 {p.image_url && <img src={p.image_url} alt={p.title} />}
-              </Link>
+              </div>
             </div>
           </div>
         ))}
       </div>
-      {slides.length > 1 && <>
       <button className="hero-arrow left" onClick={() => go(i - 1)} aria-label="Previous">‹</button>
       <button className="hero-arrow right" onClick={() => go(i + 1)} aria-label="Next">›</button>
       <div className="hero-dots">
-        <button className="hero-play" aria-label={paused ? 'Play slideshow' : 'Pause slideshow'}
-          onClick={() => setPaused((value) => !value)}>{paused ? '▶' : 'Ⅱ'}</button>
         {slides.map((p, n) => (
-          <button key={p.id} className={n === i ? 'active' : ''} onClick={() => go(n)} aria-current={n === i ? 'true' : undefined} aria-label={`Slide ${n + 1}`} />
+          <button key={p.id} className={n === i ? 'active' : ''} onClick={() => go(n)} aria-label={`Slide ${n + 1}`} />
         ))}
       </div>
-      </>}
     </section>
   );
+}
+
+function Counter({ value }) {
+  const [n, setN] = useState(value);
+  useEffect(() => {
+    let step = 0;
+    const steps = 24;
+    setN(0);
+    const t = setInterval(() => {
+      step += 1;
+      const p = Math.min(1, step / steps);
+      setN(Math.round(value * (1 - (1 - p) ** 3)));
+      if (p >= 1) clearInterval(t);
+    }, 35);
+    return () => clearInterval(t);
+  }, [value]);
+  return <>{fmtNumber(n)}</>;
 }
 
 const STATS = [['students', 'Students', 'school'], ['teachers', 'Teachers', 'teacher'], ['departments', 'Departments', 'admin'], ['courses', 'Course sections', 'calendar'], ['posts', 'Posts', 'book']];
@@ -99,7 +108,7 @@ export default function Home() {
           {STATS.map(([k, label, icon]) => (
             <div className="stat-item" key={k}>
               <span className="stat-ico"><Icon name={icon} width="26" height="26" /></span>
-              <div><b>{fmtNumber(data.stats[k])}</b><small>{label}</small></div>
+              <div><b><Counter value={data.stats[k]} /></b><small>{label}</small></div>
             </div>
           ))}
         </div>

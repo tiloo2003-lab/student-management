@@ -1,11 +1,10 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { loginUrlFor } from './loginRedirect';
-import { useAuth } from './useAuth';
+import { useAuth } from './auth';
 import Layout from './components/Layout';
 import { Loading } from './components/ui';
 import Login from './pages/Login';
-const AccessHelp = lazy(() => import('./pages/AccessHelp'));
 import PageTitle from './components/PageTitle';
 import LoadError from './components/LoadError';
 import NotFound from './pages/NotFound';
@@ -18,7 +17,6 @@ import {
 const AdminPosts = lazy(() => import('./pages/admin/AdminPosts'));
 import { CategoriesPage, CommentsPage, MessagesPage } from './pages/admin/AdminExtras';
 const CourseStudents = lazy(() => import('./pages/admin/CourseStudents'));
-import ActivityLog from './components/ActivityLog';
 const Reports = lazy(() => import('./pages/admin/Reports'));
 const Registration = lazy(() => import('./pages/student/Registration'));
 import PublicLayout from './pages/public/PublicLayout';
@@ -35,7 +33,6 @@ function Protected({ children }) {
   const location = useLocation();
   if (loading) return <Loading />;
   if (error) return <LoadError message={error} onRetry={retrySession} />;
-  if (!user && location.pathname === '/contact') return <AccessHelp mode="support" />;
   if (!user) return <Navigate to={loginUrlFor(location, logoutRequested)} replace />;
   return children || <Layout />;
 }
@@ -62,8 +59,6 @@ export default function App() {
         <Route path="*" element={<NotFound />} />
       </Route>
       <Route path="login" element={<Login />} />
-      <Route path="forgot-password" element={<AccessHelp key="forgot" mode="forgot" />} />
-      <Route path="reset-password" element={<AccessHelp key="reset" mode="reset" />} />
       <Route path="admin/login" element={<Navigate to="/login" replace />} />
       <Route element={<Protected />}>
         <Route path="workspace" element={<Dashboard />} />
@@ -74,8 +69,7 @@ export default function App() {
           <Route index element={<Navigate to="/workspace" replace />} />
           <Route element={<RoleOnly role="admin" />}>
             <Route path="posts" element={<AdminPosts />} />
-            <Route path="activity" element={<ActivityLog />} />
-          <Route path="reports" element={<Reports />} />
+            <Route path="reports" element={<Reports />} />
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="comments" element={<CommentsPage />} />
             <Route path="messages" element={<MessagesPage />} />
@@ -86,8 +80,7 @@ export default function App() {
             <Route path="subjects" element={<SubjectsPage />} />
             <Route path="semesters" element={<SemestersPage />} />
             <Route path="courses" element={<CoursesPage />} />
-            <Route path="courses/:id/review" element={<TeacherCourseDetail admin />} />
-          <Route path="courses/:id/students" element={<CourseStudents />} />
+            <Route path="courses/:id/students" element={<CourseStudents />} />
           </Route>
         </Route>
 

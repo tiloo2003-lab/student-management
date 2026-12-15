@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
 import api, { errMsg, fieldErrors } from '../api';
 import { get } from '../utils';
-import useResource from '../useResource';
-import SearchField from './SearchField';
-import Icon from './Icon';
-import { Modal, Pager, Loading } from './ui';
-import { notify as toast, confirmDelete, confirmDialog } from '../notify';
+import { Modal, Pager, useToast, Loading } from './ui';
+import { confirmDelete, confirmDialog } from '../notify';
 import LoadError from './LoadError';
-import { useUnsavedChanges } from '../useUnsavedChanges';
+import { useUnsavedChanges } from '../UnsavedChanges';
 
 const optionCache = new Map();
 
@@ -21,23 +18,22 @@ const loadOptions = (endpoint) => {
   return optionCache.get(endpoint);
 };
 
-export default function CrudPage({ title, entity, endpoint, columns, fields, filters = [], rowActions, defaults = {}, perPage = 10 }) {
+export default function CrudPage({ title, entity: _entity, endpoint, columns, fields, filters = [], rowActions, defaults = {}, perPage = 10 }) {
+  const toast = useToast();
+  const [rows, setRows] = useState([]);
+  const [meta, setMeta] = useState(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [filterVals, setFilterVals] = useState({});
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [optionError, setOptionError] = useState(false);
-  const [optionVersion, setOptionVersion] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [options, setOptions] = useState({});
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const activeFilters = Object.entries(filterVals).filter(([, value]) => value);
-  const params = new URLSearchParams({ page, search: query, per_page: perPage, ...Object.fromEntries(activeFilters) });
-  const { data: meta, loading, error: loadError, retry: reload } = useResource(`/${endpoint}?${params}`);
-  const rows = meta?.data ?? [];
+  const [reloadKey, setReloadKey] = useState(0);
+  const [loadError, setLoadError] = useState('');
   const [originalForm, setOriginalForm] = useState('');
   const dirty = !!modal && JSON.stringify(form) !== originalForm;
   useUnsavedChanges(dirty);
@@ -45,35 +41,37 @@ export default function CrudPage({ title, entity, endpoint, columns, fields, fil
     if (saving) return;
     if (!dirty || await confirmDialog({ title: 'Discard changes?', text: 'Your changes have not been saved.', confirmText: 'Discard', danger: true })) setModal(null);
   };
-  const optionEndpoints = [...new Set([...fields, ...filters].map((f) => f.optionsFrom?.endpoint).filter(Boolean))].join(',');
+  const reload = () => setReloadKey((k) => k + 1);
+
   useEffect(() => {
     let alive = true;
-    for (const ep of optionEndpoints.split(',').filter(Boolean)) {
-      loadOptions(ep).then((list) => {
-        if (alive) setOptions((o) => ({ ...o, [ep]: list }));
-      }).catch(() => { if (alive) setOptionError(true); });
-    }
+    const eps = [...new Set([...fields, ...filters].filter((f) => f.optionsFrom).map((f) => f.optionsFrom.endpoint))];
+    eps.forEach((ep) =>
+      loadOptions(ep).then((list) => alive && setOptions((o) => ({ ...o, [ep]: list }))).catch(() => {})
+    );
     return () => { alive = false; };
-  }, [optionEndpoints, optionVersion]);
+  }, []);
 
   useEffect(() => {
-    if (query === search.trim()) return;
-    const timer = setTimeout(() => { setQuery(search.trim()); setPage(1); }, 300);
-    return () => clearTimeout(timer);
-  }, [search, query]);
-
-  const reset = () => {
-    setFilterVals({});
-    setSearch('');
-    setQuery('');
-    setPage(1);
-  };
+    const ctrl = new AbortController();
+    setLoading(true);
+    setLoadError('');
+    api.get(`/${endpoint}`, { params: { page, search: query, per_page: perPage, ...filterVals }, signal: ctrl.signal })
+      .then((r) => { setRows(r.data.data); setMeta(r.data); setLoading(false); })
+      .catch((e) => {
+        if (e.code === 'ERR_CANCELED') return;
+        toast(errMsg(e), 'bad');
+        setLoadError(errMsg(e));
+        setLoading(false);
+      });
+    return () => ctrl.abort();
+  }, [endpoint, page, query, filterVals, perPage, toast, reloadKey]);
 
   const optsFor = (f) => {
     if (f.options) return f.options;
     const source = f.optionsFrom;
     const valueOf = source.value || ((r) => r.id);
-    const mapped = (options[source.endpoint] || []).filter(r => !source.filter || source.filter(r)).map((r) => ({ value: valueOf(r), label: source.label(r) }));
+    const mapped = (options[source.endpoint] || []).map((r) => ({ value: valueOf(r), label: source.label(r) }));
     if (!source.unique) return mapped;
     return [...new Map(mapped.map((o) => [o.value, o])).values()].sort((a, b) => String(b.value).localeCompare(String(a.value)));
   };
@@ -113,7 +111,7 @@ export default function CrudPage({ title, entity, endpoint, columns, fields, fil
   };
 
   const remove = async (row) => {
-    if (!(await confirmDelete(`Delete ${row.name || row.code || row.title || 'this ' + entity}? This cannot be undone.`))) return;
+    if (!(await confirmDelete())) return;
     try {
       await api.delete(`/${endpoint}/${row.id}`);
       optionCache.delete(endpoint);
@@ -129,66 +127,55 @@ export default function CrudPage({ title, entity, endpoint, columns, fields, fil
       <div className="page-head">
         <div>
           <h1>{title}</h1>
-          <div className="sub" role="status">{meta ? `${meta.total} ${meta.total === 1 ? 'record' : 'records'}${query || activeFilters.length ? ' found' : ''}` : ' '}</div>
+          <div className="sub">{meta ? `${meta.total} records` : ''}</div>
         </div>
-        <button className="btn primary" onClick={() => openForm(null)}><Icon name="add" width="18" height="18" /> Add {entity}</button>
+        <button className="btn primary" onClick={() => openForm(null)}>＋ Add new</button>
       </div>
 
-      {optionError && <LoadError message="Some dropdown choices could not be loaded." onRetry={() => {
-        setOptionError(false);
-        setOptionVersion((v) => v + 1);
-      }} />}
-      <div className="card records">
-        <form className="list-tools" role="search" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search.trim()); }}>
-          <SearchField label={`Search ${title.toLowerCase()}`} value={search} onChange={setSearch} />
-          {filters.length > 0 && <button type="button" className="btn" aria-expanded={filtersOpen} aria-controls="record-filters"
-            onClick={() => setFiltersOpen(!filtersOpen)}>
-            <Icon name="filter" width="18" height="18" /> Filters {activeFilters.length > 0 && `(${activeFilters.length})`}
-          </button>}
-          {(search || activeFilters.length > 0) && <button type="button" className="btn reset-btn" onClick={reset}>Clear all</button>}
-        </form>
-        {filters.length > 0 && <div className="record-filters" id="record-filters" hidden={!filtersOpen}>
-          {filters.map((f) => <label key={f.name}>{f.label}
-            <select value={filterVals[f.name] || ''}
+      {loadError && <LoadError message={loadError} onRetry={reload} />}
+      <div className="card">
+        <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search); }}>
+          <input type="search" placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          {filters.map((f) => (
+            <select key={f.name} value={filterVals[f.name] || ''}
               onChange={(e) => { setPage(1); setFilterVals({ ...filterVals, [f.name]: e.target.value }); }}>
-              <option value="">All</option>
+              <option value="">{f.label}: all</option>
               {optsFor(f).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-          </label>)}
-        </div>}
-        {loadError ? <LoadError message={loadError} onRetry={reload} /> :
-        <div className="table-wrap responsive-table" aria-busy={loading}>
+          ))}
+          <button className="btn" type="submit">Search</button>
+        </form>
+
+        <div className={`table-wrap ${loading && rows.length ? 'busy' : ''}`}>
           <table>
             <thead>
-              <tr>{columns.map((c) => <th key={c.key}>{c.label}</th>)}<th className="actions-head">Actions</th></tr>
+              <tr>{columns.map((c) => <th key={c.key}>{c.label}</th>)}<th /></tr>
             </thead>
             <tbody>
               {loading && rows.length === 0 ? (
                 <tr><td colSpan={columns.length + 1}><Loading /></td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={columns.length + 1} className="empty">
-                  {search || activeFilters.length ? <>No matches found. <button className="btn sm" onClick={reset}>Clear filters</button></> : `No ${title.toLowerCase()} yet.`}
-                </td></tr>
+                <tr><td colSpan={columns.length + 1} className="empty">No data</td></tr>
               ) : rows.map((row) => (
                 <tr key={row.id}>
                   {columns.map((c) => (
-                    <td key={c.key} data-label={c.label}><div>{c.render ? c.render(row) : (get(row, c.key) ?? '—')}</div></td>
+                    <td key={c.key}>{c.render ? c.render(row) : (get(row, c.key) ?? '—')}</td>
                   ))}
                   <td className="actions">
                     {rowActions?.(row)}
-                    <button className="btn sm" aria-label={`Edit ${row.name || row.code || entity}`} onClick={() => openForm(row)}><Icon name="edit" width="15" height="15" />Edit</button>
-                    <button className="btn sm danger" title="Delete" aria-label={`Delete ${row.name || row.code || entity}`} onClick={() => remove(row)}><Icon name="trash" width="15" height="15" /></button>
+                    <button className="btn sm" onClick={() => openForm(row)}>Edit</button>
+                    <button className="btn sm danger" onClick={() => remove(row)}>Delete</button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>}
-        <Pager meta={meta} onPage={(next) => { setPage(next); window.scrollTo(0, 0); }} />
+        </div>
+        <Pager meta={meta} onPage={setPage} />
       </div>
 
       {modal && (
-        <Modal title={`${modal.item ? 'Edit' : 'Add'} ${entity}`} onClose={closeForm}
+        <Modal title={`${modal.item ? 'Edit' : 'Add'} — ${title}`} onClose={closeForm}
           footer={<>
             <button className="btn" onClick={closeForm}>Cancel</button>
             <button className="btn primary" form="crud-form" disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
@@ -212,12 +199,10 @@ export default function CrudPage({ title, entity, endpoint, columns, fields, fil
                     </select>
                   ) : (
                     <input type={f.type || 'text'} value={val ?? ''} required={req}
-                      minLength={f.type === 'password' ? 8 : undefined} autoComplete={f.type === 'password' ? 'new-password' : undefined}
-                      placeholder={f.type === 'password' ? (modal.item ? 'Leave blank to keep unchanged' : '') : f.placeholder}
+                      placeholder={f.type === 'password' && modal.item ? 'Leave blank to keep unchanged' : f.placeholder}
                       onChange={(e) => set(e.target.value)} />
                   )}
-                  {f.type === 'password' && <small className="sub">Use 8 or more characters with letters and numbers.</small>}
-                  {errors[f.name] && <div className="err" role="alert">{errors[f.name][0]}</div>}
+                  {errors[f.name] && <div className="err">{errors[f.name][0]}</div>}
                 </label>
               );
             })}

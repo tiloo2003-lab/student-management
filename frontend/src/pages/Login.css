@@ -44,26 +44,20 @@
 .campus-kicker { font-size: 9px; letter-spacing: 1.7px; color: #8091aa; margin-bottom: 9px; }
 .campus-form-card h2 { font-size: 34px; letter-spacing: -1.2px; margin: 0 0 10px; font-weight: 600; }
 .campus-form-card h2 > span { color: #367ce6; }
-.campus-form-description { font-size: 14px; color: #536681; line-height: 1.6; margin: 0 0 22px; }
-.campus-label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 8px; color: #415573; }
+.campus-form-description { font-size: 12px; color: #8592a6; line-height: 1.8; margin: 0 0 28px; }
+.campus-label { display: block; font-size: 11px; font-weight: 500; margin-bottom: 8px; color: #415573; }
 .campus-input { display: flex; align-items: center; gap: 11px; border: 1px solid #dfe6f0; border-radius: 10px; padding: 0 13px; min-height: 49px; margin-bottom: 20px; background: #fcfdff; color: #9aaac0; transition: border-color .2s, box-shadow .2s; }
 .campus-input:focus-within { border-color: #4c88e8; box-shadow: 0 0 0 3px #4c88e815; }
 .campus-input > svg { flex-shrink: 0; width: 18px; }
-.campus-input input { border: 0; outline: none; box-shadow: none; min-width: 0; width: 100%; padding: 14px 0; background: transparent; font: inherit; font-size: 15px; color: #29405f; }
+.campus-input input { border: 0; outline: none; box-shadow: none; min-width: 0; width: 100%; padding: 14px 0; background: transparent; font: inherit; font-size: 12px; color: #29405f; }
 .campus-input input:focus { box-shadow: none; }
-.campus-input input::placeholder { color: #687991; }
+.campus-input input::placeholder { color: #97a5b8; }
 .campus-password-toggle { display: grid; place-items: center; background: transparent; border: 0; padding: 5px; color: #899ab2; cursor: pointer; }
 .campus-submit { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; padding: 14px; background: #3374e3; border: 0; border-radius: 10px; color: white; font: inherit; font-size: 13px; font-weight: 500; box-shadow: 0 6px 16px #3374e32b; cursor: pointer; transition: background .2s, transform .2s; }
 .campus-submit:hover { background: #2463cf; transform: translateY(-1px); }
 .campus-submit:disabled { opacity: .65; cursor: wait; transform: none; }
 .campus-submit svg { width: 17px; }
-.campus-password-row, .campus-help { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
-.campus-password-row { justify-content: space-between; }
-.campus-help { justify-content: center; color: #536681; margin: 18px 0 0; line-height: 1.7; }
-.campus-form-card a { color: #2058bd; font-weight: 500; text-decoration: none; }
-.campus-form-card a:hover { text-decoration: underline; }
-.campus-form-card textarea { width: 100%; border: 1px solid #dfe6f0; border-radius: 10px; font: inherit; resize: vertical; padding: 12px; margin-bottom: 18px; }
-.campus-demo { margin-top: 21px; }
+.campus-demo { margin-top: 29px; }
 .campus-divider { display: flex; align-items: center; gap: 12px; font-size: 8px; color: #91a0b5; letter-spacing: 1.3px; }
 .campus-divider::before, .campus-divider::after { content: ''; height: 1px; flex: 1; background: #e8edf4; }
 .campus-demo > p { text-align: center; font-size: 10px; color: #8a99ad; margin: 12px 0 15px; }
@@ -77,23 +71,6 @@
 .campus-access-foot { display: flex; align-items: center; gap: 7px; margin: 27px 0 0; font-size: 9px; color: #91a0b4; }
 @media (min-width: 1500px) { .campus-story { padding-left: max(70px, calc((100vw - 1450px) / 2)); } .campus-access { padding-right: max(32px, calc((100vw - 1550px) / 2)); } }
 @media (max-width: 1000px) { .campus-story { padding: 30px; } .campus-intro h1 { font-size: 37px; letter-spacing: -1.5px; } .campus-form-card { padding: 28px; } .preview-float { right: -8px; } .campus-story-foot span:last-child { display: none; } }
-@media (max-width: 760px) { .campus-login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .campus-story { padding: 22px 24px; } .campus-intro, .campus-preview, .campus-story-foot { display: none; } .campus-access { padding: 30px 20px; justify-content: start; } .campus-brand { font-size: 14px; } .campus-form-card { max-width: 440px; } }
+@media (max-width: 760px) { .campus-login { grid-template-columns: 1fr; } .campus-story { padding: 22px 24px; } .campus-intro, .campus-preview, .campus-story-foot { display: none; } .campus-access { padding: 30px 20px; justify-content: start; } .campus-brand { font-size: 14px; } .campus-form-card { max-width: 440px; } }
 @media (max-width: 380px) { .campus-form-card { padding: 24px 19px; } .campus-form-card h2 { font-size: 30px; } .campus-access { padding: 22px 12px; } }
-@media (max-height: 850px) {
-  .campus-access { padding-block: 24px 16px; }
-  .campus-welcome-icon { display: none; }
-  .campus-form-card { padding-block: 24px; }
-  .campus-input { margin-bottom: 14px; }
-  .campus-access-foot { margin-top: 15px; }
-  .campus-intro { margin-block: 26px 16px; }
-  .campus-story { padding-block: 24px 14px; }
-  .campus-story-foot { display: none; }
-  .campus-preview { margin-bottom: 24px; }
-  .preview-body { padding: 14px 20px; }
-}
-@media (max-width: 760px) {
-  .campus-input input, .campus-form-card textarea { font-size: 16px; }
-  .campus-welcome-icon { display: none; }
-  .campus-story { padding-block: 16px; }
-}
 @media (prefers-reduced-motion: reduce) { .campus-login * { transition: none !important; } }

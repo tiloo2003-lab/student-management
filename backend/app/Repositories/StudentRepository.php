@@ -27,11 +27,6 @@ class StudentRepository extends BaseRepository implements StudentRepositoryInter
         return Student::where('user_id', $userId)->first();
     }
 
-    public function lockForEnrollment(int $id): void
-    {
-        Student::query()->lockForUpdate()->findOrFail($id, ['id']);
-    }
-
     public function countByDepartment(int $limit = 8): Collection
     {
         return Student::query()

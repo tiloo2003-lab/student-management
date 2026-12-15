@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\{User, Teacher, Student, Semester, Course};
-use App\Support\{GradeCalculator, Schedule, SchoolCalendar};
+use App\Support\{GradeCalculator, Schedule};
 use Illuminate\Support\Facades\{DB, Hash};
 use RuntimeException;
 
@@ -24,7 +24,7 @@ class DemoExperienceService
         $teacher = Teacher::where('user_id', $teacherUser->id)->firstOrFail();
         $student = Student::where('user_id', $studentUser->id)->firstOrFail();
         $semester = Semester::where('is_current', true)->firstOrFail();
-        if (! $semester->registrationOpen()) {
+        if (today()->lt($semester->start_date) || today()->gt($semester->end_date)) {
             throw new RuntimeException('Current semester must include today. No existing semester dates were changed.');
         }
         $class = DB::table('classes')->where('homeroom_teacher_id', $teacher->id)->first();
@@ -84,22 +84,17 @@ class DemoExperienceService
                     ]);
                 }
                 if ($i !== 0) continue;
-                $day = SchoolCalendar::date(SchoolCalendar::today())->subDay();
+                $day = today()->subDay();
                 $sessions = 0;
-                $firstSession = null;
-                while ($sessions < 5 && $day->toDateString() >= $semester->start_date->toDateString()) {
+                while ($sessions < 5 && $day->gte($semester->start_date)) {
                     if ($day->dayOfWeekIso + 1 === (int) $course->day_of_week) {
                         $this->ensure('attendances', ['course_id' => $course->id, 'student_id' => $sid, 'date' => $day->toDateString()], [
                             'status' => $sessions === 0 ? ['present', 'late', 'excused', 'absent', 'present', 'present', 'present'][$index] : 'present',
                             'note' => 'Demo attendance record',
                         ]);
-                        $firstSession = $day->toDateString();
                         $sessions++;
                     }
                     $day->subDay();
-                }
-                if ($firstSession !== null) {
-                    $enrollment->update(['enrolled_at' => $firstSession]);
                 }
             }
             $result[] = $code.' - '.$name;

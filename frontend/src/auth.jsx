@@ -1,27 +1,48 @@
-import { useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import api from './api';
-import { AuthContext } from './useAuth';
+import { useLocation } from 'react-router-dom';
 import { checkSession, clearSession, recordActivity, startSession } from './session';
 
+const AuthContext = createContext(null);
+export const useAuth = () => useContext(AuthContext);
+
 export function AuthProvider({ children }) {
+  const location = useLocation();
   const [logoutRequested, setLogoutRequested] = useState(false);
+  useEffect(() => {
+    if (location.pathname === '/login') setLogoutRequested(false);
+  }, [location.pathname]);
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(() => !!localStorage.getItem('token'));
+  const [loading, setLoading] = useState(!!localStorage.getItem('token'));
   const [error, setError] = useState('');
   const [sessionVersion, setSessionVersion] = useState(0);
-  const retrySession = useCallback(() => {
+  const retrySession = useCallback(() => setSessionVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    const token = checkSession();
+    if (!token) { setUser(null); setLoading(false); return; }
+    const ctrl = new AbortController();
+    setLoading(true);
     setError('');
-    setLoading(!!checkSession());
-    setSessionVersion((v) => v + 1);
-  }, []);
+    api.get('/me', { signal: ctrl.signal })
+      .then((r) => { if (checkSession() === token && !ctrl.signal.aborted) setUser(r.data); })
+      .catch((e) => {
+        if (ctrl.signal.aborted || localStorage.getItem('token') !== token) return;
+        if (e.response?.status === 401) { clearSession(token); setUser(null); }
+        else setError('We could not verify your session. Check your connection and try again.');
+      })
+      .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
+    return () => ctrl.abort();
+  }, [sessionVersion]);
 
   useEffect(() => {
     const expired = () => { setUser(null); setError(''); setLoading(false); };
     const sync = (e) => {
       if (e.key === 'token' || e.key === null) {
         setUser(null);
-        setLogoutRequested(false);
-        retrySession();
+        setError('');
+        setLoading(!!checkSession());
+        setSessionVersion((v) => v + 1);
       } else if (e.key === 'portal-session') checkSession();
     };
     const check = () => { checkSession(); };
@@ -40,22 +61,7 @@ export function AuthProvider({ children }) {
       events.forEach((name) => window.removeEventListener(name, recordActivity));
       window.clearInterval(timer);
     };
-  }, [retrySession]);
-
-  useEffect(() => {
-    const token = checkSession();
-    if (!token) return;
-    const ctrl = new AbortController();
-    api.get('/me', { signal: ctrl.signal })
-      .then((r) => { if (checkSession() === token && !ctrl.signal.aborted) setUser(r.data); })
-      .catch((e) => {
-        if (ctrl.signal.aborted || localStorage.getItem('token') !== token) return;
-        if (e.response?.status === 401) { clearSession(token); setUser(null); }
-        else setError('We could not verify your session. Check your connection and try again.');
-      })
-      .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
-    return () => ctrl.abort();
-  }, [sessionVersion]);
+  }, []);
 
   const login = useCallback(async (email, password) => {
     const { data } = await api.post('/login', { email, password });

@@ -1,32 +1,26 @@
 import { categoryLabel } from '../../categoryLabel';
 import useResource from '../../useResource';
 import LoadError from '../../components/LoadError';
-import { usePortalData } from '../../usePortalData';
+import { usePortalData } from '../../PortalData';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
 
 import PostCard from './PostCard';
 import { useLikes } from './likes';
-import { usePageTitle } from '../../components/usePageTitle';
+import { usePageTitle } from '../../components/PageTitle';
 
 const TABS = [['latest', 'Latest'], ['likes', 'Hot'], ['views', 'Most read']];
 
 export default function Listing() {
   const { slug } = useParams();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const q = params.get('q') || '';
   const { liked, toggle } = useLikes();
-  const sort = TABS.find(([key]) => key === params.get('sort'))?.[0] ?? 'latest';
-  const requestedPage = Number(params.get('page'));
-  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-  const changeList = (nextSort, nextPage) => {
-    const next = new URLSearchParams(params);
-    if (nextSort === 'latest') next.delete('sort'); else next.set('sort', nextSort);
-    if (nextPage === 1) next.delete('page'); else next.set('page', nextPage);
-    setParams(next);
-  };
-  const setPage = (nextPage) => changeList(sort, nextPage);
+  const [sort, setSort] = useState('latest');
+  const [page, setPage] = useState(1);
   const { categories } = usePortalData();
   const cats = categories.data || [];
+  useEffect(() => { setPage(1); }, [slug, q, sort]);
   const request = new URLSearchParams({ sort, page, search: q, category: slug || '', per_page: 12 });
   const { data, setData, loading, error, retry } = useResource('/posts?' + request);
 
@@ -54,10 +48,10 @@ export default function Listing() {
       <div className="list-bar">
         <div className="tabs-pub">
           {TABS.map(([v, l]) => (
-            <button key={v} className={sort === v ? 'active' : ''} aria-pressed={sort === v} onClick={() => changeList(v, 1)}>{l}</button>
+            <button key={v} className={sort === v ? 'active' : ''} onClick={() => setSort(v)}>{l}</button>
           ))}
         </div>
-        <span className="count" role="status">{data ? `${data.total} posts` : 'Loading…'}</span>
+        <span className="count">{data ? data.total : 0} posts</span>
       </div>
 
       <div className="list-layout">
@@ -72,11 +66,11 @@ export default function Listing() {
 
           {data && data.last_page > 1 && (
             <div className="pub-pager">
-              <button aria-label="Previous page" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button>
+              <button disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button>
               {Array.from({ length: data.last_page }, (_, i) => i + 1).map((n) => (
-                <button key={n} aria-current={n === page ? 'page' : undefined} className={n === page ? 'active' : ''} onClick={() => setPage(n)}>{n}</button>
+                <button key={n} className={n === page ? 'active' : ''} onClick={() => setPage(n)}>{n}</button>
               ))}
-              <button aria-label="Next page" disabled={page >= data.last_page} onClick={() => setPage(page + 1)}>›</button>
+              <button disabled={page >= data.last_page} onClick={() => setPage(page + 1)}>›</button>
             </div>
           )}
         </div>

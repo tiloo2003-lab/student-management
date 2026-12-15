@@ -1,6 +1,6 @@
 import Swal from 'sweetalert2';
 
-const PRIMARY = '#235bd9';
+const PRIMARY = '#3374e3';
 const DANGER = '#dc2626';
 
 const Toast = Swal.mixin({
@@ -16,12 +16,12 @@ const Toast = Swal.mixin({
 });
 
 export const notify = (message, type = 'ok') =>
-  Toast.fire({ icon: type === 'bad' ? 'error' : 'success', titleText: message });
+  Toast.fire({ icon: type === 'bad' ? 'error' : 'success', title: message });
 
 export const confirmDialog = async ({ title = 'Confirm', text = '', confirmText = 'Confirm', danger = false } = {}) => {
   const result = await Swal.fire({
     icon: danger ? 'warning' : 'question',
-    titleText: title,
+    title,
     text,
     showCancelButton: true,
     confirmButtonText: confirmText,
@@ -45,7 +45,7 @@ export const confirmSave = (editing, what = 'this record') => confirmDialog({
 
 export const selectDialog = async ({ title, text = '', options, confirmText = 'Export PDF' }) => {
   const result = await Swal.fire({
-    titleText: title,
+    title,
     text,
     input: 'select',
     inputOptions: options,
@@ -59,5 +59,5 @@ export const selectDialog = async ({ title, text = '', options, confirmText = 'E
   return result.isConfirmed ? result.value : null;
 };
 
-export const infoDialog = ({ title, text, icon = 'info' }) =>
-  Swal.fire({ icon, titleText: title, text, confirmButtonText: 'Got it', confirmButtonColor: PRIMARY });
+export const infoDialog = ({ title, html, icon = 'info' }) =>
+  Swal.fire({ icon, title, html, confirmButtonText: 'Got it', confirmButtonColor: PRIMARY });

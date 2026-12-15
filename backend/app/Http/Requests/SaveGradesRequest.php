@@ -8,10 +8,9 @@ class SaveGradesRequest extends ApiFormRequest
     {
         return [
             'grades' => ['required', 'array', 'min:1'],
-            'grades.*.version' => ['required', 'integer', 'min:0'],
-            'grades.*.enrollment_id' => ['required', 'integer', 'distinct'],
-            'grades.*.midterm' => ['present', 'nullable', 'numeric', 'between:0,10'],
-            'grades.*.final' => ['present', 'nullable', 'numeric', 'between:0,10'],
+            'grades.*.enrollment_id' => ['required', 'integer'],
+            'grades.*.midterm' => ['nullable', 'numeric', 'between:0,10'],
+            'grades.*.final' => ['nullable', 'numeric', 'between:0,10'],
         ];
     }
 

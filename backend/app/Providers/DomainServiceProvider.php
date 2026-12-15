@@ -21,7 +21,6 @@ use Illuminate\Support\ServiceProvider;
 class DomainServiceProvider extends ServiceProvider
 {
     private const REPOSITORIES = [
-        R\ActivityRepositoryInterface::class => Repositories\ActivityRepository::class,
         R\UserRepositoryInterface::class => Repositories\UserRepository::class,
         R\DepartmentRepositoryInterface::class => Repositories\DepartmentRepository::class,
         R\SubjectRepositoryInterface::class => Repositories\SubjectRepository::class,
