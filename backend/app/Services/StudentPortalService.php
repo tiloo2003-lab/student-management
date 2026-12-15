@@ -8,6 +8,7 @@ use App\Contracts\Repositories\StudentRepositoryInterface;
 use App\Contracts\Services\AcademicServiceInterface;
 use App\Contracts\Services\StudentPortalServiceInterface;
 use App\Models\User;
+use App\Support\AttendanceSummary;
 use Illuminate\Support\Collection;
 
 class StudentPortalService implements StudentPortalServiceInterface
@@ -23,7 +24,7 @@ class StudentPortalService implements StudentPortalServiceInterface
     public function courses(User $user): Collection
     {
         return $this->enrollments->forStudent($this->studentIdOf($user))
-            ->sortByDesc(fn ($e) => $e->course->semester_id)
+            ->sortByDesc(fn ($e) => $e->course->semester->start_date)
             ->values();
     }
 
@@ -47,9 +48,23 @@ class StudentPortalService implements StudentPortalServiceInterface
 
     public function attendance(User $user): array
     {
-        $items = $this->attendances->forStudent($this->studentIdOf($user));
+        $studentId = $this->studentIdOf($user);
+        $items = $this->attendances->forStudent($studentId);
+        $courses = $this->enrollments->forStudent($studentId);
+        $sessions = $this->attendances->sessionCounts($courses->pluck('course_id')->all());
+        $byCourse = $items->groupBy('course_id');
 
         return [
+            'sections' => $courses->sortByDesc(fn ($e) => $e->course->semester->start_date)
+                ->map(function ($e) use ($sessions, $byCourse) {
+                    $counts = $byCourse->get($e->course_id, collect())->countBy('status')->all();
+
+                    return [
+                        'code' => $e->course->code,
+                        'subject' => $e->course->subject->name,
+                        'semester' => $e->course->semester->name,
+                    ] + AttendanceSummary::forStudent($sessions[$e->course_id][$e->student_id] ?? 0, $counts);
+                })->values(),
             'summary' => [
                 'total' => $items->count(),
                 'present' => $items->where('status', 'present')->count(),

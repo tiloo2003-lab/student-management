@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Contracts\Repositories\ActivityRepositoryInterface;
 use App\Contracts\Repositories\AttendanceRepositoryInterface;
 use App\Contracts\Repositories\CourseRepositoryInterface;
 use App\Contracts\Repositories\EnrollmentRepositoryInterface;
@@ -13,12 +14,14 @@ use App\Contracts\Services\TeacherPortalServiceInterface;
 use App\Contracts\Support\TransactionInterface;
 use App\Models\Course;
 use App\Models\Enrollment;
-use App\Models\Grade;
 use App\Models\User;
+use App\Support\AttendanceSummary;
 use App\Support\GradeCalculator;
-use Illuminate\Support\Carbon;
+use App\Support\SchoolCalendar;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 class TeacherPortalService implements TeacherPortalServiceInterface
@@ -28,6 +31,7 @@ class TeacherPortalService implements TeacherPortalServiceInterface
         private EnrollmentRepositoryInterface $enrollments,
         private GradeRepositoryInterface $grades,
         private AttendanceRepositoryInterface $attendances,
+        private ActivityRepositoryInterface $activity,
         private TeacherRepositoryInterface $teachers,
         private SemesterRepositoryInterface $semesters,
         private SchoolClassRepositoryInterface $classes,
@@ -58,15 +62,20 @@ class TeacherPortalService implements TeacherPortalServiceInterface
         $this->ensureOwns($user, $course);
 
         $summary = $this->attendances->courseSummary($course->id);
+        $absenceDates = $this->attendances->absenceDates($course->id);
         $students = $this->enrollments->forCourse($course->id)
             ->sortBy(fn ($e) => $e->student->student_code)
             ->values()
-            ->map(fn ($e) => $e->toArray() + ['attendance' => $this->attendanceInfo($e->student_id, $summary)]);
+            ->map(fn ($e) => $e->toArray() + [
+                'attendance' => $this->attendanceInfo($e->student_id, $summary),
+                'absence_dates' => $absenceDates[$e->student_id] ?? [],
+            ]);
 
         return [
             'course' => $this->courses->loadDetails($course),
             'students' => $students,
             'locked' => $this->isLockedFor($user, $course),
+            'school_today' => SchoolCalendar::today(),
             'rules' => [
                 'grade_lock_days' => (int) config('school.grade_lock_days'),
                 'absence_ratio_limit' => (float) config('school.absence_ratio_limit'),
@@ -75,17 +84,24 @@ class TeacherPortalService implements TeacherPortalServiceInterface
         ];
     }
 
-    public function saveGrades(User $user, Course $course, array $rows): array
+    public function history(User $user, Course $course): LengthAwarePaginator
     {
         $this->ensureOwns($user, $course);
-        $this->ensureNotLocked($user, $course);
 
-        $enrollments = $this->enrollments->forCourse($course->id)->keyBy('id');
-        $summary = $this->attendances->courseSummary($course->id);
-        $saved = 0;
-        $errors = [];
+        return $this->activity->history($course->id, null);
+    }
 
-        $this->transaction->run(function () use ($rows, $enrollments, $summary, &$saved, &$errors) {
+    public function saveGrades(User $user, Course $course, array $rows): array
+    {
+        return $this->transaction->run(function () use ($user, $course, $rows) {
+            $course = $this->courses->lockForEnrollment($course->id);
+            $this->ensureOwns($user, $course);
+            $this->ensureNotLocked($user, $course);
+            $enrollments = $this->enrollments->forCourse($course->id)->keyBy('id');
+            $summary = $this->attendances->courseSummary($course->id);
+            $saved = 0;
+            $errors = [];
+
             foreach ($rows as $row) {
                 $enrollment = $enrollments->get($row['enrollment_id']);
 
@@ -94,8 +110,18 @@ class TeacherPortalService implements TeacherPortalServiceInterface
                     continue;
                 }
 
+                if (($enrollment->grade?->version ?? 0) !== $row['version']) {
+                    $errors[] = [
+                        'enrollment_id' => $enrollment->id,
+                        'student_code' => $enrollment->student->student_code,
+                        'conflict' => true,
+                        'message' => 'Scores changed in another session. Compare your draft with the saved scores.',
+                    ];
+                    continue;
+                }
+
                 try {
-                    $this->applyGrade($enrollment, $summary, $row['midterm'], $row['final']);
+                    $this->applyGrade($user, $enrollment, $summary, $row['midterm'], $row['final']);
                     $saved++;
                 } catch (UnprocessableEntityHttpException $e) {
                     $errors[] = [
@@ -106,12 +132,12 @@ class TeacherPortalService implements TeacherPortalServiceInterface
                     ];
                 }
             }
-        });
 
-        return ['saved' => $saved, 'errors' => $errors];
+            return ['saved' => $saved, 'errors' => $errors];
+        });
     }
 
-    private function applyGrade(Enrollment $enrollment, array $summary, ?float $midterm, ?float $final): Grade
+    private function applyGrade(User $user, Enrollment $enrollment, array $summary, ?float $midterm, ?float $final): void
     {
         if ($final !== null && $midterm === null) {
             throw new UnprocessableEntityHttpException('The midterm score must be entered before the final score.');
@@ -131,13 +157,25 @@ class TeacherPortalService implements TeacherPortalServiceInterface
         $final = $final !== null ? round($final, 2) : null;
         $total = GradeCalculator::total($midterm, $final);
 
-        return $this->grades->upsert($enrollment->id, [
+        $previous = $enrollment->grade;
+        if ($midterm === $previous?->midterm && $final === $previous?->final) {
+            return;
+        }
+
+        $updated = $this->grades->upsert($enrollment->id, [
+            'version' => ($previous?->version ?? 0) + 1,
             'midterm' => $midterm,
             'final' => $final,
             'total' => $total,
             'letter' => GradeCalculator::letter($total),
         ]);
+        $fields = ['midterm', 'final', 'total', 'letter', 'version'];
+        $this->activity->record($user, 'Grades', $enrollment, [
+            'before' => $previous?->only($fields),
+            'after' => $updated->only($fields),
+        ]);
     }
+
     public function attendance(User $user, Course $course, string $date): Collection
     {
         $this->ensureOwns($user, $course);
@@ -145,10 +183,12 @@ class TeacherPortalService implements TeacherPortalServiceInterface
         $records = $this->attendances->forCourseOnDate($course->id, $date)->keyBy('student_id');
 
         return $this->enrollments->forCourseWithNames($course->id)
+            ->filter(fn (Enrollment $enrollment): bool => $enrollment->effectiveOn($date))
             ->map(fn ($e) => [
                 'student_id' => $e->student_id,
                 'student_code' => $e->student->student_code,
                 'name' => $e->student->user->name,
+                'version' => $records[$e->student_id]->version ?? 0,
                 'status' => $records[$e->student_id]->status ?? null,
                 'note' => $records[$e->student_id]->note ?? null,
             ])
@@ -158,50 +198,70 @@ class TeacherPortalService implements TeacherPortalServiceInterface
 
     public function saveAttendance(User $user, Course $course, string $date, array $records): void
     {
-        $this->ensureOwns($user, $course);
-        $this->ensureNotLocked($user, $course);
-        $this->assertDateInSemester($course, $date);
+        $this->transaction->run(function () use ($user, $course, $date, $records) {
+            $course = $this->courses->lockForEnrollment($course->id);
+            $this->ensureOwns($user, $course);
+            $this->ensureNotLocked($user, $course);
+            $this->assertDateInSemester($course, $date);
+            $roster = $this->enrollments->forCourse($course->id)
+                ->filter(fn (Enrollment $enrollment): bool => $enrollment->effectiveOn($date))
+                ->keyBy('student_id');
+            $valid = $roster->keys()->all();
+            $submitted = array_column($records, 'student_id');
+            if (count($valid) !== count($submitted) || array_diff($valid, $submitted)) {
+                throw new UnprocessableEntityHttpException('Include only students registered on this date, once each. Reload the roster and try again.');
+            }
 
-        $valid = $this->enrollments->studentIdsForCourse($course->id);
-
-        $this->transaction->run(function () use ($course, $date, $records, $valid) {
+            $alreadyPending = $this->grades->pendingReview([$course->id]);
+            $existing = $this->attendances->forCourseOnDate($course->id, $date)->keyBy('student_id');
             foreach ($records as $record) {
-                if (! in_array($record['student_id'], $valid)) {
+                $studentId = $record['student_id'];
+                $enrollment = $roster->get($studentId);
+                $previous = $existing->get($studentId);
+                $note = $record['note'] ?? null;
+                if ($previous?->status === $record['status'] && $previous?->note === $note) {
                     continue;
                 }
-                $this->attendances->record($course->id, $record['student_id'], $date, $record['status'], $record['note'] ?? null);
+                if (($previous?->version ?? 0) !== (int) $record['version']) {
+                    throw new ConflictHttpException("Attendance changed for {$enrollment->student->student_code}. Reload the roster and review the latest records.");
+                }
+                $version = (int) $record['version'] + 1;
+                $this->attendances->record($course->id, $studentId, $date, $record['status'], $note, $version);
+                $this->activity->record($user, 'Attendance', $enrollment, [
+                    'before' => $previous?->only(['status', 'note', 'version']),
+                    'after' => ['status' => $record['status'], 'note' => $note, 'version' => $version],
+                ], $date);
+            }
+
+            // A new class date may put another student over the minimum session count.
+            $summary = $this->attendances->courseSummary($course->id);
+            $conflicts = $roster->filter(fn ($e) => ! $alreadyPending->has($e->id) && $e->grade?->final !== null
+                && $this->attendanceInfo($e->student_id, $summary)['banned']);
+            if ($conflicts->isNotEmpty()) {
+                $codes = $conflicts->pluck('student.student_code')->implode(', ');
+                throw new UnprocessableEntityHttpException("No attendance saved. An exam ban conflicts with a final score for {$codes}. Check the marks or clear the final score in Grades first.");
             }
         });
     }
 
     private function attendanceInfo(int $studentId, array $summary): array
     {
-        $counts = $summary['students'][$studentId] ?? [];
-        $sessions = (int) $summary['sessions'];
-        $absent = $counts['absent'] ?? 0;
-        $ratio = $sessions > 0 ? $absent / $sessions : 0.0;
-
-        return [
-            'sessions' => $sessions,
-            'absent' => $absent,
-            'late' => $counts['late'] ?? 0,
-            'excused' => $counts['excused'] ?? 0,
-            'ratio' => round($ratio, 2),
-            'banned' => $sessions >= (int) config('school.min_sessions_for_ban')
-                && $ratio > (float) config('school.absence_ratio_limit'),
-        ];
+        return AttendanceSummary::forStudent($summary['sessions'][$studentId] ?? 0, $summary['students'][$studentId] ?? []);
     }
 
     private function assertDateInSemester(Course $course, string $date): void
     {
         $semester = $this->semesters->findOrFail($course->semester_id);
-        $day = Carbon::parse($date)->startOfDay();
+        $day = SchoolCalendar::date($date);
 
-        if ($day->greaterThan(now()->endOfDay())) {
+        if ($date > SchoolCalendar::today()) {
             throw new UnprocessableEntityHttpException('Attendance cannot be taken for a future date.');
         }
-        if ($day->lessThan($semester->start_date->copy()->startOfDay()) || $day->greaterThan($semester->end_date->copy()->endOfDay())) {
+        if ($date < $semester->start_date->toDateString() || $date > $semester->end_date->toDateString()) {
             throw new UnprocessableEntityHttpException('The attendance date is outside the semester.');
+        }
+        if ($course->day_of_week && $day->dayOfWeekIso + 1 !== (int) $course->day_of_week) {
+            throw new UnprocessableEntityHttpException('Select a scheduled class day for this section.');
         }
     }
 
@@ -212,9 +272,7 @@ class TeacherPortalService implements TeacherPortalServiceInterface
         }
 
         $semester = $this->semesters->findOrFail($course->semester_id);
-        $lockAt = $semester->end_date->copy()->addDays((int) config('school.grade_lock_days'))->endOfDay();
-
-        return now()->greaterThan($lockAt);
+        return SchoolCalendar::gradingClosed($semester->end_date->toDateString());
     }
 
     private function ensureNotLocked(User $user, Course $course): void

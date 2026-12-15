@@ -4,6 +4,15 @@ namespace App\Support;
 
 class Schedule
 {
+    public static function isComplete(mixed $schedule): bool
+    {
+        $day = (int) data_get($schedule, 'day_of_week');
+        $start = (int) data_get($schedule, 'start_period');
+        $end = (int) data_get($schedule, 'end_period');
+
+        return $day >= 2 && $day <= 8 && $start >= 1 && $start <= $end && $end <= 15;
+    }
+
     public static function conflicts(mixed $a, mixed $b): bool
     {
         $dayA = data_get($a, 'day_of_week');

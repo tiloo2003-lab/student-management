@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { articleRedirect } from '../loginRedirect';
 import { Loading } from '../components/ui';
-import { useAuth } from '../auth';
+import { useAuth } from '../useAuth';
 import { errMsg } from '../api';
 import './Login.css';
 
@@ -45,6 +45,40 @@ export default function Login() {
   };
 
   return (
+    <AccessLayout>
+      <span className="campus-welcome-icon"><Icon name="school" width="30" height="30" /></span>
+      <div className="campus-kicker">YOUR CAMPUS, ONE SIGN-IN AWAY</div>
+      <h2>Welcome back<span>.</span></h2>
+      <p className="campus-form-description">Sign in with your school email address.</p>
+      {error && <div className="alert" role="alert">{error}</div>}
+      <form onSubmit={submit}>
+        <label className="campus-label" htmlFor="login-email">Email address</label>
+        <div className="campus-input"><Icon name="mail" /><input id="login-email" type="email" autoComplete="username" placeholder="Enter your email address" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+        <div className="campus-password-row">
+          <label className="campus-label" htmlFor="login-password">Password</label>
+          <Link to="/forgot-password" state={{ email }}>Forgot password?</Link>
+        </div>
+        <div className="campus-input"><Icon name="lock" /><input id="login-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} required /><button className="campus-password-toggle" type="button" onClick={() => setShowPassword((show) => !show)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}><Icon name="eye" /></button></div>
+        <button className="campus-submit" disabled={busy}>
+          {busy ? 'Signing in…' : 'Sign in'}<Icon name="arrow" />
+        </button>
+      </form>
+      <p className="campus-help">Locked out? <Link to="/contact">Contact school support</Link></p>
+      {import.meta.env.DEV && <div className="campus-demo">
+        <div className="campus-divider"><span>EXPLORE THE DEMO</span></div>
+        <p>Choose a role to try its full features.</p>
+        <div className="campus-roles">
+          {DEMO.map(([label, address]) => (
+            <button key={address} type="button" className={email === address ? 'selected' : ''} disabled={busy} aria-pressed={email === address} onClick={() => { setEmail(address); setPassword('password'); setError(''); }}><Icon name={label.toLowerCase()} /><span>{label}</span></button>
+          ))}
+        </div>
+      </div>}
+    </AccessLayout>
+  );
+}
+
+export function AccessLayout({ children }) {
+  return (
     <div className="campus-login">
       <section className="campus-story">
         <a className="campus-brand" href="/login"><span className="campus-mark"><Icon name="school" /></span><span>Student Management<small>YOUR CONNECTED CAMPUS</small></span></a>
@@ -69,31 +103,7 @@ export default function Login() {
         <div className="campus-story-foot"><span>One campus. Endless possibilities.</span><span>EST. FOR YOUR FUTURE ↗</span></div>
       </section>
       <section className="campus-access">
-        <div className="campus-form-card">
-          <span className="campus-welcome-icon"><Icon name="school" width="30" height="30" /></span>
-          <div className="campus-kicker">YOUR CAMPUS, ONE SIGN-IN AWAY</div>
-          <h2>Welcome back<span>.</span></h2>
-          <p className="campus-form-description">Sign in to catch up, stay connected,<br />and make the most of your day.</p>
-          {error && <div className="alert" role="alert">{error}</div>}
-          <form onSubmit={submit}>
-            <label className="campus-label" htmlFor="login-email">Email address</label>
-            <div className="campus-input"><Icon name="mail" /><input id="login-email" type="email" autoComplete="username" placeholder="Enter your email address" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-            <label className="campus-label" htmlFor="login-password">Password</label>
-            <div className="campus-input"><Icon name="lock" /><input id="login-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} required /><button className="campus-password-toggle" type="button" onClick={() => setShowPassword((show) => !show)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}><Icon name="eye" /></button></div>
-            <button className="campus-submit" disabled={busy}>
-              {busy ? 'Signing in…' : 'Sign in'}<Icon name="arrow" />
-            </button>
-          </form>
-          <div className="campus-demo">
-            <div className="campus-divider"><span>EXPLORE THE DEMO</span></div>
-            <p>Choose a role to try its full features.</p>
-            <div className="campus-roles">
-              {DEMO.map(([label, address]) => (
-                <button key={address} type="button" className={email === address ? 'selected' : ''} disabled={busy} aria-pressed={email === address} onClick={() => { setEmail(address); setPassword('password'); setError(''); }}><Icon name={label.toLowerCase()} /><span>{label}</span></button>
-              ))}
-            </div>
-          </div>
-        </div>
+        <div className="campus-form-card">{children}</div>
         <p className="campus-access-foot"><Icon name="lock" width="14" height="14" /> Student Management · Academic portal</p>
       </section>
     </div>

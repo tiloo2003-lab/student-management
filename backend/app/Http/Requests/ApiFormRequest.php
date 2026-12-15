@@ -11,6 +11,11 @@ abstract class ApiFormRequest extends FormRequest
         return true;
     }
 
+    protected function accountPasswordRules(bool $required): array
+    {
+        return [$required ? 'required' : 'nullable', 'string', 'min:8', 'regex:/[A-Za-z]/', 'regex:/\d/'];
+    }
+
     protected function routeId(string $parameter): int|string|null
     {
         $value = $this->route($parameter);

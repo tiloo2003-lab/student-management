@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import api, { errMsg, fieldErrors } from '../api';
-import { useAuth } from '../auth';
-import { useToast } from '../components/ui';
-import { confirmDialog } from '../notify';
+import { useAuth } from '../useAuth';
+import { notify as toast, confirmDialog } from '../notify';
 import { roleLabel } from '../utils';
-import { useUnsavedChanges } from '../UnsavedChanges';
+import { useUnsavedChanges } from '../useUnsavedChanges';
 
 export default function Profile() {
   const { user, setUser } = useAuth();
-  const toast = useToast();
   const [info, setInfo] = useState({ name: user.name, phone: user.phone || '' });
   const [pw, setPw] = useState({ current_password: '', password: '', password_confirmation: '' });
   const [pwErr, setPwErr] = useState({});
@@ -29,7 +27,7 @@ export default function Profile() {
 
   const savePw = async (e) => {
     e.preventDefault();
-    if (!(await confirmDialog({ title: 'Change password?', text: 'You will use the new password the next time you sign in.', confirmText: 'Change password' }))) return;
+    if (!(await confirmDialog({ title: 'Change password?', text: 'Other sessions will be signed out. You will stay signed in here.', confirmText: 'Change password' }))) return;
     if (savingPw) return;
     setSavingPw(true);
     setPwErr({});
@@ -58,15 +56,16 @@ export default function Profile() {
         <form className="card" onSubmit={savePw}>
           <h3>Change password</h3>
           <label className="field"><span>Current password</span>
-            <input type="password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} required />
+            <input type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} required />
             {pwErr.current_password && <div className="err">{pwErr.current_password[0]}</div>}
           </label>
           <label className="field"><span>New password</span>
-            <input type="password" value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} required minLength={8} placeholder="At least 8 characters, letters and numbers" />
+            <input type="password" autoComplete="new-password" value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} required minLength={8} />
+            <small className="sub">Use 8 or more characters with letters and numbers. Changing your password signs you out on other devices.</small>
             {pwErr.password && <div className="err">{pwErr.password[0]}</div>}
           </label>
           <label className="field"><span>Confirm new password</span>
-            <input type="password" value={pw.password_confirmation} onChange={(e) => setPw({ ...pw, password_confirmation: e.target.value })} required />
+            <input type="password" autoComplete="new-password" value={pw.password_confirmation} onChange={(e) => setPw({ ...pw, password_confirmation: e.target.value })} required />
           </label>
           <button className="btn primary" disabled={savingPw}>{savingPw ? 'Saving...' : 'Change password'}</button>
         </form>

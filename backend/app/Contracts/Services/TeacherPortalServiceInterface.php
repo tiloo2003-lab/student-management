@@ -4,6 +4,7 @@ namespace App\Contracts\Services;
 
 use App\Models\Course;
 use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 interface TeacherPortalServiceInterface
@@ -13,6 +14,8 @@ interface TeacherPortalServiceInterface
     public function homeroomClasses(User $user): Collection;
 
     public function course(User $user, Course $course): array;
+
+    public function history(User $user, Course $course): LengthAwarePaginator;
 
     public function saveGrades(User $user, Course $course, array $rows): array;
 

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Contracts\Repositories\SchoolClassRepositoryInterface;
 use App\Contracts\Repositories\TeacherRepositoryInterface;
 use App\Contracts\Services\SchoolClassServiceInterface;
+use App\Contracts\Support\TransactionInterface;
 use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -14,22 +15,27 @@ class SchoolClassService extends CrudService implements SchoolClassServiceInterf
     public function __construct(
         private SchoolClassRepositoryInterface $classes,
         private TeacherRepositoryInterface $teachers,
+        private TransactionInterface $transaction,
     ) {
         parent::__construct($classes);
     }
 
     public function create(array $data): Model
     {
-        $this->assertHomeroomTeacher($data);
+        return $this->transaction->run(function () use ($data): Model {
+            $this->assertHomeroomTeacher($data);
 
-        return parent::create($data);
+            return parent::create($data);
+        });
     }
 
     public function update(int|string $id, array $data): Model
     {
-        $this->assertHomeroomTeacher($data, (int) $id);
+        return $this->transaction->run(function () use ($id, $data): Model {
+            $this->assertHomeroomTeacher($data, (int) $id);
 
-        return parent::update($id, $data);
+            return parent::update($id, $data);
+        });
     }
 
     public function delete(int|string $id): void
@@ -50,7 +56,10 @@ class SchoolClassService extends CrudService implements SchoolClassServiceInterf
             return;
         }
 
-        $teacher = $this->teachers->findOrFail($teacherId);
+        $teacher = $this->teachers->lockForAssignment((int) $teacherId);
+        if ($teacher->user?->status !== 'active') {
+            throw new UnprocessableEntityHttpException('Select a homeroom teacher with an active account.');
+        }
 
         if ((int) $teacher->department_id !== (int) $data['department_id']) {
             throw new UnprocessableEntityHttpException('The homeroom teacher must belong to the same department as the class.');

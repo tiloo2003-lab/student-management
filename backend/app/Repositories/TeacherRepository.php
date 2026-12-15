@@ -15,6 +15,12 @@ class TeacherRepository extends BaseRepository implements TeacherRepositoryInter
 
     protected array $filterable = ['department_id', 'degree'];
 
+    public function lockForAssignment(int $id): Teacher
+    {
+        return Teacher::query()->lockForUpdate()->findOrFail($id)
+            ->load(['user' => fn ($query) => $query->lockForUpdate()]);
+    }
+
     public function findByUserId(int $userId): ?Teacher
     {
         return Teacher::where('user_id', $userId)->first();

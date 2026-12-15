@@ -5,6 +5,8 @@ USE student_management;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS activity_log;
+DROP TABLE IF EXISTS password_reset_tokens;
 DROP TABLE IF EXISTS post_likes;
 DROP TABLE IF EXISTS personal_access_tokens;
 DROP TABLE IF EXISTS contact_messages;
@@ -153,6 +155,10 @@ CREATE TABLE enrollments (
   student_id  BIGINT UNSIGNED NOT NULL,
   course_id   BIGINT UNSIGNED NOT NULL,
   enrolled_at DATE            NULL,
+  credits_at_enrollment TINYINT UNSIGNED NULL,
+  class_id_at_enrollment BIGINT UNSIGNED NULL,
+  class_code_at_enrollment VARCHAR(20) NULL,
+  KEY enrollments_class_history (class_id_at_enrollment),
   created_at  TIMESTAMP       NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  TIMESTAMP       NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -161,7 +167,29 @@ CREATE TABLE enrollments (
   CONSTRAINT fk_enrollments_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+CREATE TABLE activity_log (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  actor_id BIGINT UNSIGNED NULL,
+  actor VARCHAR(120) NOT NULL,
+  action VARCHAR(120) NOT NULL,
+  course_id BIGINT UNSIGNED NULL,
+  enrollment_id BIGINT UNSIGNED NULL,
+  student_code VARCHAR(50) NULL,
+  session_date DATE NULL,
+  changes JSON NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY activity_course (course_id, id),
+  KEY activity_action (action, id)
+) ENGINE=InnoDB;
+
+CREATE TABLE password_reset_tokens (
+  email VARCHAR(150) NOT NULL PRIMARY KEY,
+  token VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP NULL
+) ENGINE=InnoDB;
+
 CREATE TABLE grades (
+  version       INT UNSIGNED NOT NULL DEFAULT 0,
   id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   enrollment_id BIGINT UNSIGNED NOT NULL,
   midterm       DECIMAL(4,2)    NULL,
@@ -176,6 +204,7 @@ CREATE TABLE grades (
 ) ENGINE=InnoDB;
 
 CREATE TABLE attendances (
+  version    INT UNSIGNED NOT NULL DEFAULT 0,
   id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   course_id  BIGINT UNSIGNED NOT NULL,
   student_id BIGINT UNSIGNED NOT NULL,

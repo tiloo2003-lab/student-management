@@ -11,8 +11,8 @@
             <td width="16%">Student ID:</td><td>{{ $student->student_code }}</td>
         </tr>
         <tr>
-            <td>Class:</td><td>{{ $student->schoolClass?->name }}</td>
-            <td>Academic years:</td><td>{{ $student->schoolClass?->academic_year }}</td>
+            <td>Current class</td><td>{{ $student->schoolClass?->name }}</td>
+            <td>Current cohort</td><td>{{ $student->schoolClass?->academic_year }}</td>
         </tr>
         <tr>
             <td>Gender:</td><td>{{ ['male' => 'Male', 'female' => 'Female', 'other' => 'Other'][$student->gender] ?? '' }}</td>
@@ -25,7 +25,7 @@
         <table>
             <thead>
                 <tr>
-                    <th width="11%">Section</th><th>Subject</th><th class="c" width="6%">Cr.</th>
+                    <th width="13%">Section / Class</th><th>Subject</th><th class="c" width="6%">Cr.</th>
                     <th class="c" width="9%">Midterm</th><th class="c" width="9%">Final</th>
                     <th class="c" width="10%">Total</th><th class="c" width="9%">Grade</th><th class="c" width="11%">Result</th>
                 </tr>
@@ -33,7 +33,7 @@
             <tbody>
                 @foreach ($s['courses'] as $c)
                     <tr>
-                        <td>{{ $c['code'] }}</td>
+                        <td>{{ $c['code'] }}@if ($c['class_code'])<br><span class="muted">{{ $c['class_code'] }}</span>@endif</td>
                         <td>{{ $c['name'] }}</td>
                         <td class="c">{{ $c['credits'] }}</td>
                         <td class="c">{{ $c['midterm'] ?? '—' }}</td>
@@ -41,7 +41,8 @@
                         <td class="c"><strong>{{ $c['total'] ?? '—' }}</strong></td>
                         <td class="c">{{ $c['letter'] ?? '—' }}</td>
                         <td class="c">
-                            @if ($c['passed'] === null) —
+                            @if ($c['under_review']) Review
+                            @elseif ($c['passed'] === null) —
                             @elseif ($c['passed']) <span class="ok">Passed</span>
                             @else <span class="bad">Failed</span>
                             @endif

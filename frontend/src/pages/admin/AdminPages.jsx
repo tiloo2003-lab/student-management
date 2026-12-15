@@ -9,6 +9,7 @@ import { fmtDate, genderLabel, scheduleLabel } from '../../utils';
 
 const dept = { endpoint: 'departments', label: (d) => d.name };
 const teacher = { endpoint: 'teachers', label: (t) => `${t.teacher_code} - ${t.name}` };
+const activeTeacher = { ...teacher, filter: t => t.status === 'active' };
 const klass = { endpoint: 'classes', label: (c) => `${c.code} - ${c.name}` };
 const subject = { endpoint: 'subjects', label: (s) => `${s.code} - ${s.name}` };
 const semester = { endpoint: 'semesters', label: (s) => s.name };
@@ -106,7 +107,7 @@ export const ClassesPage = () => (
       { name: 'code', label: 'Class code', required: true },
       { name: 'name', label: 'Class name', required: true },
       { name: 'department_id', label: 'Department', optionsFrom: dept, required: true },
-      { name: 'homeroom_teacher_id', label: 'Homeroom teacher', optionsFrom: teacher },
+      { name: 'homeroom_teacher_id', label: 'Homeroom teacher', optionsFrom: activeTeacher },
       { name: 'academic_year', label: 'Cohort', placeholder: '2022-2026' },
     ]} />
 );
@@ -118,7 +119,7 @@ export const TeachersPage = () => (
       { name: 'degree', label: 'Degree', options: degreeOptions },
     ]}
     columns={[
-      { key: 'teacher_code', label: 'Teacher ID' }, { key: 'name', label: 'Full name' }, { key: 'email', label: 'Email' },
+      { key: 'teacher_code', label: 'Teacher ID' }, { key: 'name', label: 'Full name', render: (r) => <><b>{r.name}</b><small className="record-email">{r.email}</small></> },
       { key: 'department.name', label: 'Department' }, { key: 'degree', label: 'Degree' },
       { key: 'status', label: 'Status', render: statusBadge },
     ]}
@@ -127,7 +128,7 @@ export const TeachersPage = () => (
       { name: 'teacher_code', label: 'Teacher ID', required: true },
       { name: 'email', label: 'Email', type: 'email', required: true },
       { name: 'phone', label: 'Phone number' },
-      { name: 'password', label: 'Password', type: 'password', placeholder: 'Default: password' },
+      { name: 'password', label: 'Password', type: 'password', required: true },
       { name: 'status', label: 'Status', options: statusOptions },
       { name: 'department_id', label: 'Department', optionsFrom: dept, required: true },
       { name: 'degree', label: 'Degree', options: degreeOptions },
@@ -147,7 +148,7 @@ export const StudentsPage = () => (
       { name: 'status', label: 'Status', options: statusOptions },
     ]}
     columns={[
-      { key: 'student_code', label: 'Student ID' }, { key: 'name', label: 'Full name' }, { key: 'email', label: 'Email' },
+      { key: 'student_code', label: 'Student ID' }, { key: 'name', label: 'Full name', render: (r) => <><b>{r.name}</b><small className="record-email">{r.email}</small></> },
       { key: 'school_class.code', label: 'Class' },
       { key: 'gender', label: 'Gender', render: (r) => genderLabel[r.gender] },
       { key: 'date_of_birth', label: 'Date of birth', render: (r) => fmtDate(r.date_of_birth) },
@@ -158,7 +159,7 @@ export const StudentsPage = () => (
       { name: 'student_code', label: 'Student ID', required: true },
       { name: 'email', label: 'Email', type: 'email', required: true },
       { name: 'phone', label: 'Phone number' },
-      { name: 'password', label: 'Password', type: 'password', placeholder: 'Default: password' },
+      { name: 'password', label: 'Password', type: 'password', required: true },
       { name: 'status', label: 'Status', options: statusOptions },
       { name: 'class_id', label: 'Class', optionsFrom: klass, required: true },
       { name: 'gender', label: 'Gender', required: true, options: genderOptions },
@@ -186,7 +187,7 @@ export const CoursesPage = () => (
     fields={[
       { name: 'code', label: 'Section code', required: true },
       { name: 'subject_id', label: 'Subject', optionsFrom: subject, required: true },
-      { name: 'teacher_id', label: 'Teacher', optionsFrom: teacher, required: true },
+      { name: 'teacher_id', label: 'Teacher', optionsFrom: activeTeacher, required: true },
       { name: 'semester_id', label: 'Semester', optionsFrom: semester, required: true },
       { name: 'room', label: 'Room' },
       { name: 'day_of_week', label: 'Day', options: [2, 3, 4, 5, 6, 7, 8].map((d) => ({ value: d, label: ['', '', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][d] })) },

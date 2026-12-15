@@ -3,11 +3,12 @@
 namespace App\Services;
 
 use App\Contracts\Repositories\CourseRepositoryInterface;
-use App\Contracts\Repositories\SemesterRepositoryInterface;
+use App\Contracts\Repositories\SchoolClassRepositoryInterface;
 use App\Contracts\Repositories\TeacherRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\Contracts\Services\TeacherServiceInterface;
 use App\Contracts\Support\TransactionInterface;
+use App\Support\SchoolCalendar;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
@@ -22,7 +23,7 @@ class TeacherService extends CrudService implements TeacherServiceInterface
         private TeacherRepositoryInterface $teachers,
         private UserRepositoryInterface $users,
         private CourseRepositoryInterface $courses,
-        private SemesterRepositoryInterface $semesters,
+        private SchoolClassRepositoryInterface $classes,
         private TransactionInterface $transaction,
     ) {
         parent::__construct($teachers);
@@ -35,7 +36,7 @@ class TeacherService extends CrudService implements TeacherServiceInterface
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'phone' => $data['phone'] ?? null,
-                'password' => $data['password'] ?? 'password',
+                'password' => $data['password'],
                 'role' => 'teacher',
                 'status' => $data['status'] ?? 'active',
             ]);
@@ -46,13 +47,15 @@ class TeacherService extends CrudService implements TeacherServiceInterface
 
     public function update(int|string $id, array $data): Model
     {
-        $teacher = $this->teachers->findOrFail($id);
+        $this->transaction->run(function () use ($id, $data): void {
+            $teacher = $this->teachers->lockForAssignment((int) $id);
+            if (($data['status'] ?? null) === 'inactive' && $teacher->user->status === 'active') {
+                $this->assertHasNoActiveOrUpcomingCourses($teacher->id);
+                if ($this->classes->countByHomeroomTeacher($teacher->id) > 0) {
+                    throw new UnprocessableEntityHttpException('Reassign homeroom classes before locking this teacher account.');
+                }
+            }
 
-        if (($data['status'] ?? null) === 'inactive' && $teacher->user->status === 'active') {
-            $this->assertHasNoCurrentCourses($teacher->id);
-        }
-
-        $this->transaction->run(function () use ($teacher, $data) {
             $account = ['name' => $data['name'], 'email' => $data['email'], 'phone' => $data['phone'] ?? null];
             if (! empty($data['password'])) {
                 $account['password'] = $data['password'];
@@ -62,6 +65,9 @@ class TeacherService extends CrudService implements TeacherServiceInterface
             }
 
             $this->users->update($teacher->user, $account);
+            if (isset($account['password']) || ($account['status'] ?? null) === 'inactive') {
+                $this->users->revokeTokens($teacher->user);
+            }
             $this->teachers->update($teacher, Arr::only($data, self::PROFILE_FIELDS));
         });
 
@@ -79,12 +85,10 @@ class TeacherService extends CrudService implements TeacherServiceInterface
         }
     }
 
-    private function assertHasNoCurrentCourses(int $teacherId): void
+    private function assertHasNoActiveOrUpcomingCourses(int $teacherId): void
     {
-        $semester = $this->semesters->current();
-
-        if ($semester && $this->courses->forTeacherInSemester($teacherId, $semester->id)->isNotEmpty()) {
-            throw new UnprocessableEntityHttpException('This teacher is in charge of course sections in the current semester, so the account cannot be locked.');
+        if ($this->courses->hasTeachingSince($teacherId, SchoolCalendar::today())) {
+            throw new UnprocessableEntityHttpException('Reassign current and upcoming sections before locking this teacher account.');
         }
     }
 }
