@@ -78,7 +78,7 @@ class GradeCalculator
                 continue;
             }
 
-            $credit = (int) $enrollment->course->subject->credits;
+            $credit = $enrollment->credits();
             $credits += $credit;
             $weighted += $total * $credit;
             $weighted4 += self::point4($enrollment->grade->letter) * $credit;

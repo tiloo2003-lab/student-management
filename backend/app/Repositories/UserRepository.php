@@ -9,9 +9,9 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
 {
     protected string $model = User::class;
 
-    public function findByEmail(string $email): ?User
+    public function findByEmail(string $email, bool $lock = false): ?User
     {
-        return User::where('email', $email)->first();
+        return User::where('email', $email)->when($lock, fn ($query) => $query->lockForUpdate())->first();
     }
 
     public function withProfile(User $user): User
@@ -27,6 +27,17 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
     public function revokeCurrentToken(User $user): void
     {
         $user->currentAccessToken()?->delete();
+    }
+
+    public function revokeTokens(User $user, bool $keepCurrent = false): void
+    {
+        $current = $keepCurrent ? $user->currentAccessToken() : null;
+        $tokens = $user->tokens();
+        if ($current instanceof \Laravel\Sanctum\PersonalAccessToken) {
+            $tokens->whereKeyNot($current->getKey());
+        }
+
+        $tokens->delete();
     }
 
     public function refresh(User $user): User

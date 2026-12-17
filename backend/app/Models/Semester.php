@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SchoolCalendar;
 use Illuminate\Database\Eloquent\Model;
 
 class Semester extends Model
@@ -13,4 +14,11 @@ class Semester extends Model
         'end_date' => 'date:Y-m-d',
         'is_current' => 'boolean',
     ];
+
+    public function registrationOpen(): bool
+    {
+        $today = SchoolCalendar::today();
+
+        return $this->is_current && $this->start_date->toDateString() <= $today && $today <= $this->end_date->toDateString();
+    }
 }

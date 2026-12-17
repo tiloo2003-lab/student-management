@@ -34,8 +34,18 @@ class ReportService implements ReportServiceInterface
             return $base + ['semester' => null];
         }
 
-        $items = $this->enrollments->forSemester($semester->id)
-            ->when($classId, fn ($c) => $c->filter(fn ($e) => (int) $e->student->class_id === $classId))
+        $items = $this->enrollments->forSemester($semester->id);
+        $classOptions = $base['class_options']->keyBy('id');
+        foreach ($items->whereNotNull('class_id_at_enrollment')->unique('class_id_at_enrollment') as $registration) {
+            $id = $registration->class_id_at_enrollment;
+            $classOptions->put($id, [
+                'id' => $id,
+                'code' => $registration->class_code_at_enrollment,
+                'name' => $classOptions->get($id)['name'] ?? 'Archived class',
+            ]);
+        }
+        $base['class_options'] = $classOptions->sortBy('code')->values();
+        $items = $items->when($classId, fn ($c) => $c->filter(fn ($e) => (int) ($e->class_id_at_enrollment ?? $e->student->class_id) === $classId))
             ->values();
         $graded = $items->filter(fn ($e) => $e->grade?->total !== null);
         $students = $this->studentRows($items);
@@ -58,7 +68,7 @@ class ReportService implements ReportServiceInterface
                 ->map(fn ($g, $letter) => ['label' => $letter, 'total' => $g->count()])
                 ->sortBy('label')->values(),
             'courses' => $this->courseRows($items),
-            'classes' => $this->classRows($students),
+            'classes' => $this->classRows($this->studentRows($items, byClass: true)),
             'warnings' => $students->filter(fn ($s) => $s['gpa'] < $warningGpa)->sortBy('gpa')->values(),
             'scholarships' => $students
                 ->filter(fn ($s) => $s['gpa'] >= $minGpa && $s['credits_failed'] === 0 && $s['credits'] >= $minCredits)
@@ -94,9 +104,11 @@ class ReportService implements ReportServiceInterface
         })->sortBy('code')->values();
     }
 
-    private function studentRows(Collection $items): Collection
+    private function studentRows(Collection $items, bool $byClass = false): Collection
     {
-        return $items->groupBy('student_id')->map(function ($group) {
+        return $items->groupBy(fn ($e) => $byClass
+            ? ($e->class_id_at_enrollment ?? $e->student->class_id).'/'.$e->student_id
+            : $e->student_id)->map(function ($group) {
             $student = $group->first()->student;
             $summary = GradeCalculator::summarize($group);
 
@@ -104,7 +116,8 @@ class ReportService implements ReportServiceInterface
                 'student_id' => $student->id,
                 'student_code' => $student->student_code,
                 'name' => $student->user?->name,
-                'class' => $student->schoolClass?->code,
+                'class' => $group->map(fn ($e) => $e->class_code_at_enrollment ?? $student->schoolClass?->code)
+                    ->filter()->unique()->sort()->implode(', '),
                 'gpa' => $summary['gpa'],
                 'credits' => $summary['credits'],
                 'credits_failed' => $summary['credits_failed'],

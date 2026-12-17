@@ -8,7 +8,7 @@ class ChangePasswordRequest extends ApiFormRequest
     {
         return [
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'regex:/[A-Za-z]/', 'regex:/\d/', 'confirmed'],
+            'password' => [...$this->accountPasswordRules(true), 'confirmed'],
         ];
     }
 
