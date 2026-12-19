@@ -1,5 +1,20 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  },
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "has": [{ "type": "host", "value": "student-management-kohl-zeta.vercel.app" }],
+      "destination": "https://tungstudentdemo.alwaysdata.net/api/:path*"
+    },
+    {
+      "source": "/uploads/:path*",
+      "has": [{ "type": "host", "value": "student-management-kohl-zeta.vercel.app" }],
+      "destination": "https://tungstudentdemo.alwaysdata.net/uploads/:path*"
+    },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

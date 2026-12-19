@@ -4,20 +4,22 @@ import { UnsavedChangesProvider } from './UnsavedChanges';
 import { PortalDataProvider } from './PortalData';
 import App from './App';
 import { AuthProvider } from './auth';
-import { ToastProvider } from './components/ui';
 import './index.css';
 import './public.css';
 import './theme.css';
+import './workspace.css';
 
-const router = createBrowserRouter([{ path: '*', element:
+const router = createBrowserRouter([{
+  path: '*',
+  element: (
     <AuthProvider>
       <UnsavedChangesProvider>
-      <PortalDataProvider>
-      <ToastProvider>
-        <App />
-      </ToastProvider>
-      </PortalDataProvider>
+        <PortalDataProvider>
+          <App />
+        </PortalDataProvider>
       </UnsavedChangesProvider>
     </AuthProvider>
+  ),
 }]);
+
 createRoot(document.getElementById('root')).render(<RouterProvider router={router} />);

@@ -1,16 +1,17 @@
-import { notify } from '../notify';
-
-export const useToast = () => notify;
-
-export const ToastProvider = ({ children }) => children;
+import { useId, useRef } from 'react';
+import useOverlay from '../useOverlay';
+import Icon from './Icon';
 
 export function Modal({ title, onClose, children, footer }) {
+  const ref = useRef(null);
+  const titleId = useId();
+  useOverlay(ref, true, onClose);
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal">
+      <div className="modal" ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="modal-head">
-          <h3>{title}</h3>
-          <button className="x" onClick={onClose} aria-label="Close">×</button>
+          <h3 id={titleId}>{title}</h3>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
@@ -35,4 +36,4 @@ export function Pager({ meta, onPage }) {
 
 export const Badge = ({ color = 'gray', children }) => <span className={`badge ${color}`}>{children}</span>;
 
-export const Loading = () => <div className="empty">Loading...</div>;
+export const Loading = () => <div className="empty loading-state" role="status"><span />Loading…</div>;

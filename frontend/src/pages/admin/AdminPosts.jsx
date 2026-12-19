@@ -1,18 +1,18 @@
 import { categoryLabel } from '../../categoryLabel';
 import LoadError from '../../components/LoadError';
-import { useUnsavedChanges } from '../../UnsavedChanges';
-import { useCallback, useEffect, useState } from 'react';
+import { useUnsavedChanges } from '../../useUnsavedChanges';
+import { useCallback, useState } from 'react';
+import useResource from '../../useResource';
+import SearchField from '../../components/SearchField';
 import { Link } from 'react-router-dom';
 import api, { errMsg, fieldErrors } from '../../api';
-import { Loading, Modal, Pager, useToast } from '../../components/ui';
-import { confirmDelete, confirmDialog } from '../../notify';
+import { Loading, Modal, Pager } from '../../components/ui';
+import { notify as toast, confirmDelete, confirmDialog } from '../../notify';
 import { fmtDate } from '../../utils';
 
 const empty = { title: '', description: '', content: '', category_id: '' };
 
 export default function AdminPosts() {
-  const toast = useToast();
-  const [data, setData] = useState(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
@@ -23,26 +23,14 @@ export default function AdminPosts() {
   const [removeImage, setRemoveImage] = useState(false);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const [tick, setTick] = useState(0);
-  const [cats, setCats] = useState([]);
-  const [loadError, setLoadError] = useState('');
+  const params = new URLSearchParams({ page, search: query, per_page: 10 });
+  const { data, error: loadError, retry } = useResource('/manage/posts?' + params);
+  const categories = useResource('/manage/categories?all=1');
+  const cats = categories.data?.data ?? [];
   const [originalForm, setOriginalForm] = useState('');
   const dirty = !!modal && (JSON.stringify(form) !== originalForm || !!file || removeImage);
   useUnsavedChanges(dirty);
   const closeForm = async () => { if (!saving && (!dirty || await confirmDialog({ title: 'Discard changes?', text: 'Your post has not been saved.', confirmText: 'Discard', danger: true }))) setModal(null); };
-
-  useEffect(() => {
-    api.get('/manage/categories', { params: { all: 1 } }).then((r) => setCats(r.data.data)).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setLoadError('');
-    api.get('/manage/posts', { params: { page, search: query, per_page: 10 }, signal: ctrl.signal })
-      .then((r) => setData(r.data))
-      .catch((e) => { if (e.code !== 'ERR_CANCELED') setLoadError(errMsg(e)); });
-    return () => ctrl.abort();
-  }, [page, query, tick, toast]);
 
   const open = useCallback(async (item) => {
     setErrors({});
@@ -62,7 +50,7 @@ export default function AdminPosts() {
       setPreview(full.image_url);
       setModal({ item: full });
     } catch (e) { toast(errMsg(e), 'bad'); }
-  }, [toast]);
+  }, []);
 
   const pickFile = (f) => {
     setFile(f);
@@ -87,7 +75,7 @@ export default function AdminPosts() {
       else await api.post('/manage/posts', fd);
       toast('Post saved');
       setModal(null);
-      setTick((t) => t + 1);
+      retry();
     } catch (err) {
       setErrors(fieldErrors(err));
       if (!err.response?.data?.errors) toast(errMsg(err), 'bad');
@@ -101,7 +89,7 @@ export default function AdminPosts() {
     try {
       await api.delete(`/manage/posts/${p.id}`);
       toast('Deleted successfully');
-      if (data.data.length === 1 && page > 1) setPage(page - 1); else setTick((t) => t + 1);
+      if (data.data.length === 1 && page > 1) setPage(page - 1); else retry();
     } catch (e) { toast(errMsg(e), 'bad'); }
   };
 
@@ -115,27 +103,28 @@ export default function AdminPosts() {
         <button className="btn primary" onClick={() => open(null)}>＋ New post</button>
       </div>
 
-      {loadError && <LoadError message={loadError} onRetry={() => setTick((t) => t + 1)} />}
+      {loadError && <LoadError message={loadError} onRetry={retry} />}
+      {categories.error && <LoadError message={categories.error} onRetry={categories.retry} />}
       <div className="card">
-        <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search); }}>
-          <input type="search" placeholder="Search by title..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        <form className="list-tools" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search); }}>
+          <SearchField label="Search by title" value={search} onChange={setSearch} />
           <button className="btn" type="submit">Search</button>
         </form>
-        <div className="table-wrap">
+        <div className="table-wrap responsive-table">
           <table>
             <thead><tr><th>Image</th><th>Title</th><th>Category</th><th>Author</th><th>Likes</th><th>Views</th><th>Published</th><th /></tr></thead>
             <tbody>
-              {!data ? <tr><td colSpan={6}><Loading /></td></tr>
-                : data.data.length === 0 ? <tr><td colSpan={6} className="empty">No posts yet</td></tr>
+              {loadError ? null : !data ? <tr><td colSpan={8}><Loading /></td></tr>
+                : data.data.length === 0 ? <tr><td colSpan={8} className="empty">No posts yet</td></tr>
                 : data.data.map((p) => (
                   <tr key={p.id}>
-                    <td>{p.image_url ? <img className="thumb" src={p.image_url} alt="" loading="lazy" /> : '—'}</td>
-                    <td style={{ maxWidth: 360, whiteSpace: 'normal' }}><Link to={`/posts/${p.id}`}>{p.title}</Link></td>
-                    <td>{categoryLabel(p.category) || '—'}</td>
-                    <td>{p.author?.name}</td>
-                    <td><b>{p.likes_count}</b></td>
-                    <td>{p.views_count}</td>
-                    <td>{fmtDate(p.created_at)}</td>
+                    <td data-label="Image">{p.image_url ? <img className="thumb" src={p.image_url} alt="" loading="lazy" /> : '—'}</td>
+                    <td data-label="Title"><Link to={`/posts/${p.id}`}>{p.title}</Link></td>
+                    <td data-label="Category">{categoryLabel(p.category) || '—'}</td>
+                    <td data-label="Author">{p.author?.name}</td>
+                    <td data-label="Likes"><b>{p.likes_count}</b></td>
+                    <td data-label="Views">{p.views_count}</td>
+                    <td data-label="Published">{fmtDate(p.created_at)}</td>
                     <td className="actions">
                       <button className="btn sm" onClick={() => open(p)}>Edit</button>
                       <button className="btn sm danger" onClick={() => remove(p)}>Delete</button>

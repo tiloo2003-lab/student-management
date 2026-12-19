@@ -1,5 +1,9 @@
 .env
+.env.*
+!.env.example
+!.env.*.example
 *.local
+.vercel/
 node_modules/
 vendor/
 dist/
@@ -10,3 +14,18 @@ Thumbs.db
 .claude/
 
 backend/public/uploads/posts/up-*
+
+# Workstation-only deployment and database tools
+/deploy-vercel-demo.mjs
+/database/alwaysdata-demo-1945.php
+/database/prepare-alwaysdata-demo.php
+
+# Local archives and database exports. Keep only reviewed SQL in Git.
+/*.zip
+/*.sql
+/*.sql.*
+/database/*.sql
+/database/*.sql.*
+!/database/schema.sql
+!/database/seed.sql
+!/database/demo.sql

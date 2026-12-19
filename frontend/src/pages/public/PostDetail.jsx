@@ -1,52 +1,38 @@
 import { categoryLabel } from '../../categoryLabel';
 import LoadError from '../../components/LoadError';
-import { useUnsavedChanges } from '../../UnsavedChanges';
-import { useEffect, useState } from 'react';
+import { useUnsavedChanges } from '../../useUnsavedChanges';
+import { useState } from 'react';
+import useResource from '../../useResource';
 import { Link, useParams } from 'react-router-dom';
 import api, { errMsg } from '../../api';
-import { useAuth } from '../../auth';
+import { useAuth } from '../../useAuth';
 import { confirmDelete, notify } from '../../notify';
 import PostCard, { RankList } from './PostCard';
 import { fmtDate } from '../../utils';
 import { fmtNumber, readMinutes, timeAgo, useLikes } from './likes';
-import { usePageTitle } from '../../components/PageTitle';
+import { usePageTitle } from '../../components/usePageTitle';
 
 export default function PostDetail() {
   const { id } = useParams();
+  return <Article key={id} id={id} />;
+}
+
+function Article({ id }) {
   const { user } = useAuth();
   const { liked, toggle } = useLikes();
-  const [post, setPost] = useState(null);
-  const [missing, setMissing] = useState(false);
-  const [loadError, setLoadError] = useState('');
-  const [retry, setRetry] = useState(0);
-  const [popular, setPopular] = useState([]);
-  const [comments, setComments] = useState([]);
+  const { data: post, setData: setPost, status, error, retry } = useResource(`/posts/${id}`);
+  const popular = useResource('/posts?sort=views&per_page=6');
+  const discussion = useResource(`/posts/${id}/comments`);
+  const comments = discussion.data ?? [];
+  const setComments = discussion.setData;
   const [content, setContent] = useState('');
   const [sending, setSending] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [commentsError, setCommentsError] = useState('');
   useUnsavedChanges(content.trim().length > 0);
-  usePageTitle(missing ? 'Post not found' : post && String(post.id) === id ? post.title : 'Loading post');
+  usePageTitle(status === 404 ? 'Post not found' : post?.title || 'Loading post');
 
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setPost(null);
-    setMissing(false);
-    setLoadError('');
-    setCommentsError('');
-    setContent('');
-    setComments([]);
-    api.get(`/posts/${id}`, { signal: ctrl.signal }).then((r) => setPost(r.data)).catch((e) => { if (ctrl.signal.aborted) return; if (e.response?.status === 404) setMissing(true); else setLoadError(errMsg(e)); });
-    api.get(`/posts/${id}/comments`, { signal: ctrl.signal }).then((r) => setComments(r.data)).catch((e) => { if (!ctrl.signal.aborted) setCommentsError(errMsg(e)); });
-    return () => ctrl.abort();
-  }, [id, retry]);
-
-  useEffect(() => {
-    api.get('/posts', { params: { sort: 'views', per_page: 6 } }).then((r) => setPopular(r.data.data)).catch(() => {});
-  }, []);
-
-  if (loadError) return <main className="pub-main"><LoadError message={loadError} onRetry={() => setRetry((n) => n + 1)} /></main>;
-  if (missing) return <main className="pub-main"><div className="pub-empty">Post not found</div></main>;
+  if (status === 404) return <main className="pub-main"><div className="pub-empty">Post not found. <Link to="/news">Browse news</Link></div></main>;
+  if (error) return <main className="pub-main"><LoadError message={error} onRetry={retry} /></main>;
   if (!post) return <main className="pub-main"><div className="pub-empty">Loading...</div></main>;
 
   const isLiked = liked.includes(post.id);
@@ -126,13 +112,13 @@ export default function PostDetail() {
           </div>
 
           <section className="comments">
-            <h3 className="sec-title"><span>Comments ({comments.length})</span></h3>
+            <h3 className="sec-title"><span>{discussion.data ? `Comments (${comments.length})` : 'Comments'}</span></h3>
 
             {user ? (
               <form onSubmit={send} className="cmt-form">
                 <div className="cmt-as">Commenting as <b>{user.name}</b></div>
-                <textarea rows={3} placeholder="Write a comment..." value={content} maxLength={1000} required onChange={(e) => setContent(e.target.value)} />
-                <button className="pub-btn solid" disabled={sending || !content.trim()}>{sending ? 'Sending...' : 'Post comment'}</button>
+                <textarea rows={3} disabled={sending} aria-label="Comment" placeholder="Write a comment..." value={content} maxLength={1000} required onChange={(e) => setContent(e.target.value)} />
+                <button className="pub-btn solid" disabled={sending || !discussion.data || !content.trim()}>{sending ? 'Sending...' : 'Post comment'}</button>
               </form>
             ) : (
               <div className="cmt-login">
@@ -140,8 +126,9 @@ export default function PostDetail() {
               </div>
             )}
 
-            {commentsError && <div role="alert">Comments could not be loaded. <button className="btn sm" onClick={async () => { try { const r = await api.get(`/posts/${id}/comments`); setComments(r.data); setCommentsError(''); } catch (e) { setCommentsError(errMsg(e)); } }}>Try again</button></div>}
-            {!commentsError && comments.length === 0 && <div className="sub-muted">No comments yet.</div>}
+            {discussion.error && <div role="alert">Comments could not be loaded. <button className="btn sm" onClick={discussion.retry}>Try again</button></div>}
+            {discussion.loading && <div className="sub-muted" role="status">Loading comments…</div>}
+            {discussion.data && comments.length === 0 && <div className="sub-muted">No comments yet.</div>}
             {comments.map((c) => (
               <div className="cmt" key={c.id}>
                 <span className="cmt-ava">{c.name.trim()[0]?.toUpperCase()}</span>
@@ -163,7 +150,8 @@ export default function PostDetail() {
         </article>
 
         <aside>
-          <RankList title="Most read" posts={popular} />
+          {popular.error ? <LoadError message={popular.error} onRetry={popular.retry} />
+            : <RankList title="Most read" posts={popular.data?.data ?? []} />}
         </aside>
       </div>
     </main>

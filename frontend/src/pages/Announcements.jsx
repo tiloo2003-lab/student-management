@@ -1,33 +1,26 @@
 import LoadError from '../components/LoadError';
-import { useUnsavedChanges } from '../UnsavedChanges';
-import { useCallback, useEffect, useState } from 'react';
+import { useUnsavedChanges } from '../useUnsavedChanges';
+import { useState } from 'react';
+import useResource from '../useResource';
 import api, { errMsg, fieldErrors } from '../api';
-import { useAuth } from '../auth';
-import { Badge, Loading, Modal, Pager, useToast } from '../components/ui';
-import { confirmDelete, confirmDialog } from '../notify';
+import { useAuth } from '../useAuth';
+import { Badge, Loading, Modal, Pager } from '../components/ui';
+import { notify as toast, confirmDelete, confirmDialog } from '../notify';
 import { fmtDate, targetLabel } from '../utils';
 
 export default function Announcements() {
   const { user } = useAuth();
-  const toast = useToast();
   const isAdmin = user.role === 'admin';
-  const [data, setData] = useState(null);
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
   const [errors, setErrors] = useState({});
-  const [loadError, setLoadError] = useState('');
+  const { data, error: loadError, retry: load } = useResource(`/announcements?page=${page}&per_page=8`);
   const [saving, setSaving] = useState(false);
   const [originalForm, setOriginalForm] = useState('');
   const dirty = !!modal && JSON.stringify(form) !== originalForm;
   useUnsavedChanges(dirty);
   const closeForm = async () => { if (!saving && (!dirty || await confirmDialog({ title: 'Discard changes?', text: 'Your notification has not been saved.', confirmText: 'Discard', danger: true }))) setModal(null); };
-
-  const load = useCallback(() => {
-    setLoadError('');
-    api.get('/announcements', { params: { page, per_page: 8 } }).then((r) => setData(r.data)).catch((e) => setLoadError(errMsg(e)));
-  }, [page]);
-  useEffect(load, [load]);
 
   const open = (item) => {
     setOriginalForm(JSON.stringify(item ? { title: item.title, content: item.content, target_role: item.target_role } : { title: '', content: '', target_role: 'all' }));
@@ -54,9 +47,13 @@ export default function Announcements() {
 
   const remove = async (a) => {
     if (!(await confirmDelete('This announcement will be deleted.'))) return;
-    await api.delete(`/announcements/${a.id}`);
-    toast('Deleted successfully');
-    load();
+    try {
+      await api.delete(`/announcements/${a.id}`);
+      toast('Deleted successfully');
+      if (data.data.length === 1 && page > 1) setPage(page - 1); else load();
+    } catch (err) {
+      toast(errMsg(err), 'bad');
+    }
   };
 
   return (

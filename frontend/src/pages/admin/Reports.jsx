@@ -3,6 +3,8 @@ import LoadError from '../../components/LoadError';
 import { useMemo, useState } from 'react';
 
 import { Badge, Loading } from '../../components/ui';
+import Metric from '../../components/Metric';
+import Icon from '../../components/Icon';
 import { exportPdf } from '../../download';
 import { letterColor } from '../../utils';
 
@@ -12,13 +14,13 @@ function Table({ title, rows, columns, empty }) {
   return (
     <div className="card">
       <h3>{title}</h3>
-      <div className="table-wrap">
+      <div className="table-wrap responsive-table">
         <table>
           <thead><tr>{columns.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
           <tbody>
             {rows.length === 0 ? <tr><td colSpan={columns.length} className="empty">{empty}</td></tr>
               : rows.map((r, i) => (
-                <tr key={i}>{columns.map((c) => <td key={c.key}>{c.render ? c.render(r) : (r[c.key] ?? '—')}</td>)}</tr>
+                <tr key={i}>{columns.map((c) => <td key={c.key} data-label={c.label}>{c.render ? c.render(r) : (r[c.key] ?? '—')}</td>)}</tr>
               ))}
           </tbody>
         </table>
@@ -70,17 +72,17 @@ export default function Reports() {
           <h1>Academic reports</h1>
           <div className="sub">{data.semester?.name}{classId ? ` · class ${data.class_options.find((c) => String(c.id) === String(classId))?.code}` : ''}</div>
         </div>
-        <button className="btn primary" disabled={exporting || !data.semester} onClick={exportFile}>{exporting ? 'Exporting...' : 'Export PDF'}</button>
+        <button className="btn primary" disabled={exporting || !data.semester} onClick={exportFile}><Icon name="export" width="18" height="18" />{exporting ? 'Exporting...' : 'Export PDF'}</button>
       </div>
 
       <div className="filter-row">
-        <select value={activeYear} onChange={(e) => pickYear(e.target.value)}>
+        <select aria-label="Academic year" value={activeYear} onChange={(e) => pickYear(e.target.value)}>
           {years.map((y) => <option key={y} value={y}>Academic year {y}</option>)}
         </select>
-        <select value={data.semester?.id || ''} onChange={(e) => setSemesterId(e.target.value)}>
+        <select aria-label="Semester" value={data.semester?.id || ''} onChange={(e) => setSemesterId(e.target.value)}>
           {semesterOptions.map((x) => <option key={x.id} value={x.id}>{x.name}{x.is_current ? ' (current)' : ''}</option>)}
         </select>
-        <select value={classId} onChange={(e) => setClassId(e.target.value)}>
+        <select aria-label="Class" value={classId} onChange={(e) => setClassId(e.target.value)}>
           <option value="">All classes</option>
           {data.class_options.map((c) => <option key={c.id} value={c.id}>{c.code} - {c.name}</option>)}
         </select>
@@ -89,10 +91,10 @@ export default function Reports() {
       {!s ? <div className="card empty">No data yet</div> : (
         <>
           <div className="grid stats">
-            <div className="card stat"><div className="ico">👥</div><div><div className="num">{s.students}</div><div className="lbl">Registered students</div></div></div>
-            <div className="card stat"><div className="ico">🧾</div><div><div className="num">{s.enrollments}</div><div className="lbl">Enrollments ({s.graded} graded)</div></div></div>
-            <div className="card stat"><div className="ico">📊</div><div><div className="num">{s.average ?? '—'}</div><div className="lbl">Average score</div></div></div>
-            <div className="card stat"><div className="ico">✅</div><div><div className="num">{pct(s.pass_rate)}</div><div className="lbl">Pass rate</div></div></div>
+            <Metric icon="people" value={s.students} label="Registered students" />
+            <Metric icon="book" value={s.enrollments} label={`Enrollments (${s.graded} graded)`} />
+            <Metric icon="chart" value={s.average} label="Average score" />
+            <Metric icon="clipboard" value={pct(s.pass_rate)} label="Pass rate" />
           </div>
 
           <div className="card">
